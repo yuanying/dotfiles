@@ -82,6 +82,7 @@ RUN set -x -e && \
         libstdc++6 \
         libtinfo6 \
         libutempter0 \
+        libxml2-dev \
         libyaml-dev \
         locales \
         net-tools \
