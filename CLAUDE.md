@@ -59,6 +59,14 @@ Mac など devbox 外で必要な場合は `bash bin/setup-antigravity.sh` で `
 そちらは公式 CLI の自動更新に任せる。`bin/setup.sh` や devbox の起動時にはインストールしない。
 Google アカウントへの初回ログインは `agy` で手動で行う。
 
+導入済みのホストでは、`bin/setup.sh`（または単体で `bash bin/setup-antigravity-settings.sh`）が
+`antigravity/settings.json` を `~/.gemini/antigravity-cli/settings.json` にマージする。
+ホスト別の上書きは `antigravity/settings.<hostname>.json`（`hostname -s`）に置く。
+共通設定は Google One AI クレジットの自動消費を無効にし、`~/.agents` 以下の読み取りを許可する。
+許可リストは既存のルールに追記し、`__HOME__` は適用時にホームの絶対パスへ置き換える。
+ログイン情報やワークスペースの信頼状態は追跡しない。フックは settings.json とは別で、
+Herdr があれば `herdr integration install antigravity-cli` に登録を任せる。
+
 ## devbox/
 
 開発環境の Docker イメージ。旧 `yuanying/devbox` リポジトリを取り込んだもので、
