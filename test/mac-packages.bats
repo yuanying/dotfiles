@@ -54,7 +54,10 @@ EOF
     chmod +x "${FAKE_BIN}"/*
 
     export HOME="${BATS_TEST_TMPDIR}/home"
-    mkdir -p "${HOME}"
+    # agy のインストール自体は setup-antigravity.bats で検証する。
+    mkdir -p "${HOME}/.local/bin"
+    printf '#!/bin/bash\nexit 0\n' > "${HOME}/.local/bin/agy"
+    chmod +x "${HOME}/.local/bin/agy"
     export PATH="${FAKE_BIN}:/usr/bin:/bin"
 
     SETUP="${REPO}/bin/mac/setup-packages.sh"

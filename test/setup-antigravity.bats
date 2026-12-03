@@ -4,7 +4,7 @@ setup() {
     export HOME="$BATS_TEST_TMPDIR/home"
     export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
     mkdir -p "$HOME/.local/bin" "$BATS_TEST_TMPDIR/bin"
-    SETUP="$BATS_TEST_DIRNAME/../bin/setup-antigravity.sh"
+    SETUP="$BATS_TEST_DIRNAME/../bin/mac/setup-antigravity.sh"
 }
 
 @test "setup installs agy without letting the upstream installer edit the linked zshrc" {

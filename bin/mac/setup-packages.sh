@@ -98,6 +98,11 @@ if pi_version=$(devbox_version PI_VERSION); then
     fi
 fi
 
+# Antigravity CLI。本体だけを公式インストーラーで入れ、設定とフックは
+# bin/setup.sh に任せる。Linux では devbox イメージに含まれる。
+bash "${ROOT}/setup-antigravity.sh" || \
+    echo "Antigravity CLI のインストールに失敗した" >&2
+
 if ! command -v herdr > /dev/null; then
     echo "herdr が無いのでプラグインのインストールをスキップした" >&2
 else
