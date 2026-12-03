@@ -4,6 +4,7 @@
     "github>yuanying/renovate-config",
     "github>yuanying/renovate-config:automerge-patch"
   ],
+  "schedule": ["at any time"],
   "customDatasources": {
     "moshi-hook": {
       "description": "moshi-hook は GitHub リリースを持たず、CDN の version.txt が最新版の正",
@@ -66,7 +67,6 @@
     {
       "description": "moshi-hook's version.txt carries no release time, so the shared two-day minimumReleaseAge would hold every update back for good. The CDN also drops older versions soon after a release, so a pin left behind stops the devbox build; take a new version as soon as it appears",
       "matchDatasources": ["custom.moshi-hook"],
-      "schedule": ["at any time"],
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
@@ -75,10 +75,9 @@
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {
-      "description": "Keep pi coding agent always on its latest release: propose a new version as soon as it is published, on any day instead of only on Sunday, and let Renovate merge every update, major included, once the pull request's checks pass",
+      "description": "Keep pi coding agent on its latest release without the two-day wait, and let Renovate merge every update, major included, once the pull request's checks pass",
       "matchDatasources": ["npm"],
       "matchDepNames": ["@earendil-works/pi-coding-agent"],
-      "schedule": ["at any time"],
       "minimumReleaseAge": null,
       "automerge": true
     }
