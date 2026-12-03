@@ -257,9 +257,10 @@ repository root, because that is the only place Renovate reads it from:
   images the `dockerfile` manager picks up like the ones here.
 - Ubuntu is intentionally held at 24.04 (disabled by a package rule).
 - A tool with no release feed Renovate knows about gets a `customDatasources` entry in
-  `renovate.json` and is named as `datasource=custom.<key>` in the annotation. moshi-hook is the
-  one so far: it ships from its own CDN, whose `hook/latest/version.txt` is read with
-  `format: plain`.
+  `renovate.json` and is named as `datasource=custom.<key>` in the annotation. moshi-hook ships from its own CDN, whose
+  `hook/latest/version.txt` is read with `format: plain`. Antigravity CLI uses Google's Linux amd64 JSON
+  manifest to update the version, build ID and SHA-512 together. The image build downloads the pinned
+  artifact directly; it does not look up the latest manifest.
 
 When adding a new pinned tool, follow the same annotation + `ARG` naming convention so Renovate
 picks it up automatically. Validate changes from the repository root with:
@@ -269,8 +270,8 @@ npx --package renovate renovate-config-validator
 npx --package renovate renovate --platform=local --dry-run=extract
 ```
 
-The second command should report nineteen dependencies across `devbox/Dockerfile` and
-`devbox/Makefile`; a manager whose pattern stopped matching shows up as a missing file there.
+The second command should report dependencies from both `devbox/Dockerfile` and
+`devbox/Makefile`; use it to check that a new annotation matches.
 
 ## Container Runtime Notes
 

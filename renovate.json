@@ -9,6 +9,14 @@
       "description": "moshi-hook は GitHub リリースを持たず、CDN の version.txt が最新版の正",
       "defaultRegistryUrlTemplate": "https://cdn.getmoshi.app/hook/latest/version.txt",
       "format": "plain"
+    },
+    "antigravity-cli": {
+      "description": "Google 公式の Linux amd64 マニフェストから版・ビルド ID・SHA-512 を一組として取得する",
+      "defaultRegistryUrlTemplate": "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json",
+      "format": "json",
+      "transformTemplates": [
+        "($artifact := $match(url, /^https:\\/\\/storage[.]googleapis[.]com\\/antigravity-public\\/antigravity-cli\\/([0-9]+[.][0-9]+[.][0-9]+)-([0-9]+)\\/linux-x64\\/cli_linux_x64[.]tar[.]gz$/); {\"releases\": $artifact.groups[0] = version and $contains(sha512, /^[a-fA-F0-9]{128}$/) ? [{\"version\": version & '-' & $artifact.groups[1] & '+' & $lowercase(sha512)}] : []})"
+      ]
     }
   },
   "customManagers": [
@@ -58,6 +66,11 @@
     {
       "description": "moshi-hook's version.txt carries no release time, so the shared two-day minimumReleaseAge would hold every update back for good. The CDN also drops older versions soon after a release, so a pin left behind stops the devbox build; take a new version as soon as it appears",
       "matchDatasources": ["custom.moshi-hook"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
+      "description": "The official Antigravity CLI manifest has no release timestamp",
+      "matchDatasources": ["custom.antigravity-cli"],
       "minimumReleaseAgeBehaviour": "timestamp-optional"
     },
     {

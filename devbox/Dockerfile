@@ -370,6 +370,24 @@ RUN \
 ARG PI_VERSION=1.7.0
 RUN sudo /usr/local/bin/npm install -g --ignore-scripts @earendil-works/pi-coding-agent@${PI_VERSION}
 
+# Google Antigravity CLI (Linux amd64, like the other prebuilt tools above).
+# 公式マニフェストから <版>-<ビルドID>+<SHA-512> を一括更新する。
+# 版の比較には先頭の 3 要素だけを使い、順序が不明なビルド ID は使わない。
+# renovate: datasource=custom.antigravity-cli depName=antigravity-cli versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)-\d+\+[a-f0-9]{128}$
+ARG ANTIGRAVITY_CLI_VERSION=1.5.22-5241614164164608+eeaee801572073a8fa8c1b9faaac62fd2d7e9b76e8b9bd27d5f14707cfa5c64ee8661e08e57ebba8a25efe0714c5fe9d029a29e0412c352eb6714c9699d1fb35
+RUN set -eu; \
+    release=${ANTIGRAVITY_CLI_VERSION%%+*}; \
+    checksum=${ANTIGRAVITY_CLI_VERSION#*+}; \
+    tmp=$(mktemp -d); \
+    trap 'rm -rf "$tmp"' EXIT; \
+    cd "$tmp"; \
+    curl -fsSL -o agy.tar.gz \
+        "https://storage.googleapis.com/antigravity-public/antigravity-cli/${release}/linux-x64/cli_linux_x64.tar.gz"; \
+    printf '%s  agy.tar.gz\n' "$checksum" | sha512sum -c -; \
+    tar -xzf agy.tar.gz antigravity; \
+    sudo install -m 0755 antigravity /usr/local/bin/agy; \
+    test "$(/usr/local/bin/agy --version)" = "${release%-*}"
+
 # herdr plugins
 # herdr registers plugins under ~/.config/herdr, which the host $HOME mount
 # hides, so entrypoint.sh links these trees in at runtime instead.
