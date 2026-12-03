@@ -51,6 +51,14 @@ pi coding agent の設定。`bin/setup-pi.sh` (`bin/setup.sh` から呼んでい
 - パッケージは `pi/settings.json` の `packages` に版付きで書く
   (`renovate.json` の regex マネージャが追う)。
 
+## Antigravity CLI
+
+devbox では `devbox/Dockerfile` の `main` ステージが版を固定し、Google 公式の `agy` を
+`/usr/local/bin` に入れる。Renovate が公式マニフェストから版・ビルド ID・SHA-512 をまとめて更新する。
+Mac など devbox 外で必要な場合は `bash bin/setup-antigravity.sh` で `~/.local/bin` に入れ、
+そちらは公式 CLI の自動更新に任せる。`bin/setup.sh` や devbox の起動時にはインストールしない。
+Google アカウントへの初回ログインは `agy` で手動で行う。
+
 ## devbox/
 
 開発環境の Docker イメージ。旧 `yuanying/devbox` リポジトリを取り込んだもので、

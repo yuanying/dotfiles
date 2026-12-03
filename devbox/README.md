@@ -14,6 +14,15 @@ $ ./start-daemon
 
 The build context is this directory, so nothing outside it goes into the image.
 
+## Antigravity CLI
+
+The main image includes Google's `agy` at `/usr/local/bin/agy`. Run it once to
+sign in; neither image builds nor container startup authenticate or install it
+into your home directory. Update the image to get the pinned version in the
+Dockerfile. If you previously installed `~/.local/bin/agy` by hand, it can take
+precedence on your shell's `PATH`; use `/usr/local/bin/agy` to select the image's
+copy explicitly.
+
 ## Publishing HTTP servers
 
 `proxy/` puts an HTTP server running in the container on
