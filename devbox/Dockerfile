@@ -342,11 +342,14 @@ RUN \
 # ここに置く実体は root 所有なので `moshi-hook update` の自己更新は効かない。
 # 版はこの ARG が正で、更新はイメージの作り直しで入る。
 # renovate: datasource=custom.moshi-hook depName=moshi-hook extractVersion=^v(?<version>.+)$
-ARG MOSHI_HOOK_VERSION=0.4.67
-RUN \
-    curl -fsSL https://cdn.getmoshi.app/hook/v${MOSHI_HOOK_VERSION}/moshi-hook_Linux_x86_64.tar.gz | \
-        sudo tar zx -C /usr/local/bin moshi-hook && \
-    sudo chmod +x /usr/local/bin/moshi-hook && \
+ARG MOSHI_HOOK_VERSION=0.4.72
+RUN set -eu; \
+    tmp=$(mktemp -d); \
+    trap 'rm -rf "$tmp"' EXIT; \
+    curl -fsSL -o "$tmp/moshi-hook.tar.gz" \
+        "https://cdn.getmoshi.app/hook/v${MOSHI_HOOK_VERSION}/moshi-hook_Linux_x86_64.tar.gz"; \
+    tar -xzf "$tmp/moshi-hook.tar.gz" -C "$tmp" moshi-hook; \
+    sudo install -m 0755 "$tmp/moshi-hook" /usr/local/bin/moshi-hook; \
     sudo ln -s moshi-hook /usr/local/bin/moshi
 
 # node

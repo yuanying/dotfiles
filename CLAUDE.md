@@ -55,8 +55,9 @@ pi coding agent の設定。`bin/setup-pi.sh` (`bin/setup.sh` から呼んでい
 
 devbox では `devbox/Dockerfile` の `main` ステージが版を固定し、Google 公式の `agy` を
 `/usr/local/bin` に入れる。Renovate が公式マニフェストから版・ビルド ID・SHA-512 をまとめて更新する。
-Mac など devbox 外で必要な場合は `bash bin/setup-antigravity.sh` で `~/.local/bin` に入れ、
-そちらは公式 CLI の自動更新に任せる。`bin/setup.sh` や devbox の起動時にはインストールしない。
+Mac では `bin/mac/setup-packages.sh` が `bin/mac/setup-antigravity.sh` を呼んで `~/.local/bin` に入れ、
+更新は公式 CLI の自動更新に任せる。Linux では devbox イメージから導入する。
+`bin/setup.sh` や devbox の起動時にはインストールしない。
 Google アカウントへの初回ログインは `agy` で手動で行う。
 
 導入済みのホストでは、`bin/setup.sh`（または単体で `bash bin/setup-antigravity-settings.sh`）が
