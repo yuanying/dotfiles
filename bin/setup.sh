@@ -99,6 +99,10 @@ fi
 # pi coding agent の設定とパッケージ。中身は setup-pi.sh を参照。
 bash ${ROOT}/setup-pi.sh
 
+# 導入済みの Antigravity CLI に設定を適用し、Herdr のフックを登録する。
+bash "${ROOT}/setup-antigravity-settings.sh" || \
+    echo "Antigravity CLI の設定に失敗した" >&2
+
 # Moshi (端末アプリ) のエージェント連携。登録先は herdr と同じく各エージェント
 # の設定ファイル (~/.claude/settings.json など) で、両方のフックが並んで入る。
 # どのエージェントに入れるかは moshi-hook が自分で見て決めるので、こちらは

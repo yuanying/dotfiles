@@ -1,0 +1,6 @@
+{
+  "useG1Credits": false,
+  "permissions": {
+    "allow": ["read_file(__HOME__/.agents)"]
+  }
+}
