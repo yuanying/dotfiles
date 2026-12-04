@@ -342,7 +342,7 @@ RUN \
 # ここに置く実体は root 所有なので `moshi-hook update` の自己更新は効かない。
 # 版はこの ARG が正で、更新はイメージの作り直しで入る。
 # renovate: datasource=custom.moshi-hook depName=moshi-hook extractVersion=^v(?<version>.+)$
-ARG MOSHI_HOOK_VERSION=0.4.72
+ARG MOSHI_HOOK_VERSION=0.4.73
 RUN set -eu; \
     tmp=$(mktemp -d); \
     trap 'rm -rf "$tmp"' EXIT; \
