@@ -21,6 +21,12 @@ ENV HOME=/home/yuanying \
 
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 
+# Qwen4-35B-A3B's chat template from its GGUF, reading the reasoning efforts
+# OpenAI clients send that the model has no level for (medium, minimal) as its
+# nearest ones instead of failing the request. compose passes it with
+# --chat-template-file.
+COPY qwen4-chat-template.jinja /usr/local/share/llama-server/qwen4-chat-template.jinja
+
 USER 501:50
 EXPOSE 8082
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
