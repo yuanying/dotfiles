@@ -57,14 +57,13 @@ cache and no cap its CPU pool drove the CPU to 98 °C within minutes. The cap
 and its snapshot are kept outside this repository; restoring it is
 `evox2-cpu-limit.py restore --snapshot <snapshot> --confirm-host-change`.
 
-It is not llama.cpp's server, and clients written for that one may miss:
-
-- `logprobs` is ignored.
-- `/health` answers `ok` before the model is up; `loaded: true` says it is.
+It is not llama.cpp's server. `/health` answers `ok` before the model is up;
+`loaded: true` says it is.
 
 What it does have: `/v1/models`, `/v1/chat/completions` (streaming with
-usage, tools with `tool_choice` auto, `required`, named or `none`, images),
-`/v1/messages`, `/v1/responses`, `/props` and `/slots`.
+usage, `logprobs` with `top_logprobs`, tools with `tool_choice` auto,
+`required`, named or `none`, images), `/v1/messages`, `/v1/responses`,
+`/props` and `/slots`. `logprobs` is new in 0.2.26 here: 0.2.4 ignored it.
 
 ### Going back
 

@@ -97,6 +97,10 @@ tok/s in two starts); the following ones are at the speed above. Through
 `qwen38-proxy` it answered a chat with `reasoning_effort: "medium"`, a
 picture, and a tool call.
 
+0.2.26 returns `logprobs` and `top_logprobs`, which 0.2.4 ignored (below).
+None of the 15 borderline requests of `kyojin-refusal-cases.json` was
+refused, with thinking off or on.
+
 ## Fixed inputs
 
 - Strata `96ca4383c7b05a8a3e6064c65d9e9977d4b3bb59` (v0.2.4) in
