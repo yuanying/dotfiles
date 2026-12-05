@@ -26,16 +26,46 @@ services:
   llama-server:
     <<: *app
     container_name: llama-server
-    # Qwen4-35B-A3B, abliterated, on halo-box's llama.cpp (the Strix Halo
-    # fork), built with HIP in the devbox. A rebuild there is picked up by
-    # `docker restart llama-server`. Strata's setup is still in strata/,
-    # Kyojin's in kyojin/, and README.md says how to go back.
-    # llama-server/QWEN4.md has the measurements behind the arguments.
+    # Strata 0.2.26 (github.com/Niko1221/Strata), its Qwen4 engine built for
+    # gfx1151 in the devbox with its own ROCm (AMD TheRock 7.14.1 under
+    # ~/opt/strata-rocm), serving soyaakinohara's Japanese fine-tune of the
+    # abliterated Qwen4-35B-A3B. llama-server/QWEN4.md has the build, the
+    # conversions and the measurements; README.md says how to go back.
     build:
-      context: llama-server
-    working_dir: /home/yuanying/src/github.com/halo-box/strix-llama.cpp-qwen4
+      context: strata
+    image: devbox-apps-strata
     environment:
-      LLAMA_SERVER: build-hip-rocm10/bin/llama-server
+      STRATA_ROOT: /home/yuanying/src/github.com/Niko1221/Strata-v0.2.26
+      STRATA_EXE: /home/yuanying/src/github.com/Niko1221/Strata-v0.2.26/build-q4lite-halo/strata
+      STRATA_SERVE_DIR: /home/yuanying/src/github.com/Niko1221/Strata-v0.2.26/terminal
+      STRATA_SDK: /home/yuanying/opt/strata-rocm/install
+      STRATA_TOKENIZER: /home/yuanying/models/strata-qwen4/pack-ja-fixed-iq4q8/tokenizer
+      # The model id the clients were set up with for Qwen3.8-Flash-Next.
+      STRATA_MODEL_NAME: qwen3.8-flash-next
+      STRATA_LOG: /home/yuanying/.cache/strata/engine.log
+      # The Host names besides its own address the server answers (it refuses
+      # others, against DNS rebinding): proxyd passes the public name through,
+      # and the devbox and qwen38-proxy reach it as llama-server.
+      STRATA_ALLOWED_HOSTS: qwen38.oeilvert.dev,llama-server,qwen38-proxy
+      # The CPU picture reader of 0.2.26 (older ones cannot read Qwen4's
+      # tokenizer); the text model is opened for its vocabulary only.
+      STRATA_VISION_EXE: /home/yuanying/src/github.com/Niko1221/Strata-v0.2.26/build-vision/bin/strata-vision
+      STRATA_VISION_MMPROJ: /home/yuanying/models/qwen4-35b-a3b-uncensored-ja-fixed-mxfp4/mmproj-Qwen4-35B-A3B-Uncensored-ja-fixed-BF16.gguf
+      STRATA_VISION_MODEL: /home/yuanying/models/strata-qwen4/ja-fixed-iq4q8-trunk40.gguf
+      # The prompt GEMM table for this ROCm's hipBLASLt.
+      STRATA_HIPBLASLT_TUNING: /home/yuanying/src/github.com/Niko1221/Strata-v0.2.26/terminal/tools/hip/gfx1151-hipblaslt-100401.txt
+      # docs/STRIX_HALO.md section 5, the switches that round differently
+      # from the default path: prompt experts, projections and attention on
+      # the matrix cores. They tripled 26K-token prefill here (471 -> 1,524).
+      STRATA_PF_FUSED: "1"
+      STRATA_IGPU_PROMPT_SET: "1"
+      STRATA_PF_SWITCH_MIN_T: "4096"
+      STRATA_PREFILL_STREAM_MIN: "128"
+      STRATA_PF_F16: "1"
+      STRATA_REFILL_PARTS: "1"
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      PYTHONUNBUFFERED: "1"
     devices:
       - /dev/kfd
       - /dev/dri
@@ -46,52 +76,41 @@ services:
       - "993"
     ipc: host
     command:
-      - -m
-      - /home/yuanying/models/qwen4-35b-a3b-uncensored/Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf
-      - --mmproj
-      - /home/yuanying/models/qwen4-35b-a3b-uncensored/mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf
-      # The MTP head ships as a model of its own (it has its own output and
-      # token embedding), so it is a draft model: as a --shard it fails to
-      # load on a duplicated output.weight.
-      - --spec-type
-      - draft-mtp
-      - -md
-      - /home/yuanying/models/qwen4-35b-a3b-uncensored/mtp-Qwen4-35B-A3B-Uncensored-Q8_0.gguf
-      - -ngld
-      - "999"
-      # One drafted token. Japanese prose accepts few of them: with three the
-      # server was slower than with none, with one it is the fastest measured.
-      - --spec-draft-n-max
-      - "1"
-      - -ngl
-      - "999"
-      - -c
+      # The pack and 40-block trunk view of the IQ4_XS (gate/up) / Q8_0 (down)
+      # GGUF made here from the fine-tune's BF16 checkpoint (QWEN4.md).
+      - --pack
+      - /home/yuanying/models/strata-qwen4/pack-ja-fixed-iq4q8
+      - --native
+      - /home/yuanying/models/strata-qwen4/ja-fixed-iq4q8-trunk40.gguf
+      - --native-dense-gguf
+      - /home/yuanying/models/strata-qwen4/ja-fixed-iq4q8-trunk40.gguf
+      # The n-gram table (unchanged by the fine-tune) from the author's MXFP4
+      # GGUF, whose experts Strata has no GPU kernels for.
+      - --ple-gguf
+      - /home/yuanying/models/qwen4-35b-a3b-uncensored-ja-fixed-mxfp4/Qwen4-35B-A3B-Uncensored-ja-fixed-MXFP4-GGUF.gguf
+      - --expert-profile
+      - /home/yuanying/models/strata-qwen4/expert-profile.bin
+      # Every expert (10,240 pairs, 21 GiB) in the GPU's cache, read from the
+      # GGUF through the file cache: none is left to the CPU pool.
+      - --expert-cache
+      - "10240"
+      - --mmap-experts
+      - --prefill
+      - "16384"
+      - --max-context
       - "262144"
-      - -np
-      - "1"
-      - -fa
-      - "on"
-      - -ctk
-      - q8_0
-      - -ctv
-      - q8_0
-      # Large prompt batches feed each of the 256 experts enough rows to be
-      # worth a matrix kernel; with halo-box this is what lifted prefill.
-      - -b
-      - "4096"
-      - -ub
-      - "4096"
-      - --jinja
-      # The GGUF's template, but taking reasoning_effort medium and minimal,
-      # which clients send and the model has no level for (llama-server/Dockerfile).
-      - --chat-template-file
-      - /usr/local/share/llama-server/qwen4-chat-template.jinja
-      - --alias
-      - qwen3.8-flash-next
-      - --host
-      - 0.0.0.0
-      - --port
-      - "8082"
+      - --kv
+      - int8
+      - --vram-reserve-mib
+      - "512"
+      # The MTP head of OpenUncensored's GGUF (the fine-tune did not touch it),
+      # converted by tools/mtp_qwen4_rt.py.
+      - --mtp
+      - /home/yuanying/models/strata-qwen4/mtp-rt
+      - --spec
+      - "3"
+      - --spec-min-p
+      - "0.5"
 
 networks:
   # Created on simone's regied bridge by net-fraction-private, not by compose:
