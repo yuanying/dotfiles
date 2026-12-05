@@ -61,6 +61,42 @@ and `json_object` return JSON (checked only as one object without the
 `jsonschema` package); `logprobs` is ignored (a client asking for it gets none); `tool_choice: "none"` offers no tool; `stream_options.include_usage`
 adds a usage chunk.
 
+## Strata 0.2.26 (2026-12-05)
+
+Production moved to Strata 0.2.26 (`119f81f2e`) with nothing else changed:
+the same GGUF, pack, MTP head, expert profile, arguments and switches. 0.2.26
+splits the tree into `engine/` and `terminal/`, so it is a worktree of the
+same clone, `~/src/github.com/Niko1221/Strata-v0.2.26`, built with the SDK
+below:
+
+```bash
+cmake -S engine -B build-halo -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DSTRATA_ENABLE_HIP=ON -DSTRATA_ENABLE_CUDA=OFF -DCMAKE_HIP_ARCHITECTURES=gfx1151 \
+  -DCMAKE_HIP_COMPILER=$SDK/lib/llvm/bin/clang++ -DCMAKE_HIP_COMPILER_ROCM_ROOT=$SDK \
+  "-DCMAKE_PREFIX_PATH=$SDK;$SDK/lib/rocm_sysdeps;$SDK/lib/llvm" \
+  "-DCMAKE_HIP_FLAGS=--rocm-path=$SDK --rocm-device-lib-path=$SDK/lib/llvm/amdgcn/bitcode"
+cmake --build build-halo --target strata -j 8        # 2 minutes
+```
+
+The default geometry (`flash_next`) is Qwen3.8's; the Qwen4 engine beside it
+is `build-q4lite-halo` (QWEN4.md). 0.2.26's `terminal/tools/iq_pack.py --compat-bf16`
+writes the same `index.txt`, `dense.bin` and `native_experts.txt` as 0.2.4's,
+and `terminal/data/expert-profile.bin` is 0.2.4's `data/expert-profile.bin`,
+so the pack and the MTP runtime in `~/models` were kept.
+
+Measured with the same requests as QWEN4.md (thinking off, `seed` 1, no
+prompt cache; the CPU capped at 3 GHz), one run each, decode in tok/s:
+
+| Strata | Essay | Advice | Code | 26K decode | 26K prefill, warm |
+|---|---:|---:|---:|---:|---:|
+| 0.2.4 | 41.7 | 48.2 | 67.1 | 54.4 | 1,326-1,349 |
+| 0.2.26 | 41.5 | 47.7 | 70.7 | 59.1 | 1,392-1,403 |
+
+The first long prompt after a start reads slower on 0.2.26 (1,084 and 1,186
+tok/s in two starts); the following ones are at the speed above. Through
+`qwen38-proxy` it answered a chat with `reasoning_effort: "medium"`, a
+picture, and a tool call.
+
 ## Fixed inputs
 
 - Strata `96ca4383c7b05a8a3e6064c65d9e9977d4b3bb59` (v0.2.4) in
