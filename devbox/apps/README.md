@@ -22,98 +22,81 @@ On anietta:
 
 | Container | Port | Source | After editing the source |
 |---|---|---|---|
-| `llama-server` | 8082 | `~/src/github.com/Niko1221/Strata` (Strata, with its `.venv` and `~/opt/strata-rocm`) | `docker restart llama-server` after a rebuild |
+| `llama-server` | 8082 | `~/src/github.com/Niko1221/Strata-v0.2.26` (Strata 0.2.26: `build-q4lite-halo/strata`, `build-vision`, `.venv`, and `~/opt/strata-rocm`) | `docker restart llama-server` after a rebuild |
 
-It serves Qwen3.8-Flash-Next as `qwen3.8-flash-next` with Strata
-(`github.com/Niko1221/Strata`, v0.2.4), from the abliterated IQ4_XS GGUF
-llama.cpp served (`~/models/qwen3.8-flash-next/Qwen3.8-Flash-Next-Uncensored.i1-IQ4_XS.gguf`,
-mradermacher's i1 quant of `orcarouter/Qwen3.8-Flash-Next-Uncensored`) and a
-pack made from it in `~/models/strata-packs/orca-mradermacher-i1-iq4_xs`, with
-the original model's MTP head in `~/models/strata-mtp/rt`. The engine is built
-in the devbox for gfx1151 against AMD's TheRock ROCm 7.14.1 in
-`~/opt/strata-rocm/install`, which the entrypoint puts ahead of the image's;
-the image is the ROCm base Kyojin's used. How it was built, packed and
-measured is in [llama-server/STRATA.md](llama-server/STRATA.md). Where it is
-published is not in this repository: the `qwen38` entry in
-`~/.config/devbox-proxy/services.local.yaml` (`docs/adr/0009`) forwards to
-`llama-server:8082`. The container keeps the name it had when it ran
-llama.cpp, so that entry and the clients did not change.
+It serves Qwen4-35B-A3B with Strata 0.2.26 (`github.com/Niko1221/Strata`,
+`119f81f2e`): its Qwen4 engine (`-DSTRATA_GEOMETRY=q4_lite`) built in the
+devbox for gfx1151 against AMD's TheRock ROCm 7.14.1 in
+`~/opt/strata-rocm/install`, which the entrypoint puts ahead of the image's.
+The checkout is a worktree of `~/src/github.com/Niko1221/Strata` detached at
+that tag; the 0.2.4 checkout beside it is what Qwen3.8 ran on.
 
-The settings are the ones measured in STRATA.md: 256K of context with an int8
-KV cache, every expert (61 GiB) in the GPU's cache and read from the GGUF
-through the file cache, 16,384-token prompt chunks, MTP and lookup drafting,
-and docs/STRIX_HALO.md's fast switches, several of which round differently
-from the engine's default path. Thinking is on unless a request turns it off
-with `chat_template_kwargs.enable_thinking: false` or `reasoning_effort:
-"none"`. Pictures go through the CPU reader.
+The model is `soyaakinohara/Qwen4-35B-A3B-Uncensored-ja-fixed`, a Japanese
+and tool-calling fine-tune of the abliterated
+`OpenUncensored/Qwen4-35B-A3B-Uncensored`. **Its licence allows
+non-commercial use only.** Strata has no GPU kernels for the experts of the
+author's MXFP4 GGUF, so the BF16 checkpoint was quantized here to IQ4_XS
+(gate/up, with an imatrix) and Q8_0 (down) and packed; the n-gram table is
+read from the MXFP4 GGUF, the MTP head is OpenUncensored's, converted. All of
+it is in `~/models/strata-qwen4` and
+`~/models/qwen4-35b-a3b-uncensored-ja-fixed-mxfp4`;
+[llama-server/QWEN4.md](llama-server/QWEN4.md) has how it was made and
+measured.
 
-**The CPU is capped.** It was measured, and runs, with every CPU's maximum
-frequency lowered to 3 GHz (a sysfs write, not persisted: a reboot lifts it,
-and `restart: always` then starts Strata uncapped). With a partial expert
-cache and no cap its CPU pool drove the CPU to 98 °C within minutes. The cap
-and its snapshot are kept outside this repository; restoring it is
-`evox2-cpu-limit.py restore --snapshot <snapshot> --confirm-host-change`.
+**It still answers as `qwen3.8-flash-next`.** The alias is the model id the
+clients were set up with when this port served Qwen3.8-Flash-Next, so they
+did not have to change. Where it is published is not in this repository: the
+`qwen38` entry in `~/.config/devbox-proxy/services.local.yaml`
+(`docs/adr/0009`) forwards, through `qwen38-proxy`, to `llama-server:8082`.
+
+The settings: 256K of context with an int8 KV cache, every expert (21 GiB)
+in the GPU's cache, 16,384-token prompt chunks, MTP drafting three tokens,
+the picture reader on the CPU, and docs/STRIX_HALO.md's matrix-core
+switches, which round differently from the engine's default path. Thinking
+is on unless a request turns it off with `chat_template_kwargs.enable_thinking:
+false` or `reasoning_effort: "none"`; Strata maps the other efforts,
+`medium` included, itself. The CPU was capped at 3 GHz for Strata's
+Qwen3.8 (STRATA.md: a sysfs write that a reboot lifts) and still was when
+this was measured; its temperature uncapped is not measured.
 
 It is not llama.cpp's server, and clients written for that one may miss:
 
 - `logprobs` is ignored.
-- `response_format` with a JSON schema is checked only as one JSON object
-  (the `jsonschema` package is not in the venv).
 - `/health` answers `ok` before the model is up; `loaded: true` says it is.
 
-What it does have: `/v1/models`, `/v1/chat/completions` (streaming with
-usage, tools with `tool_choice` auto, `required`, named or `none`, images),
-`/v1/messages`, `/v1/responses`, `/props` and `/slots`.
+The model calls itself Gemini at times, and its thinking now and then
+repeats a sentence many times; both came with the fine-tune (they show on
+llama.cpp too).
 
-A start takes under a minute when the GGUF is in the page cache, most of it
-filling the expert cache (`pre-filled 24576 of 24576 slots` in
-`~/.cache/strata/engine.log`).
+### Going back
 
-Before Strata it served Kyojin: the decensored `trohrbaugh/Qwen3.8-Flash-Next-heretic-2`
-converted here to EXL3 (`f396390`, pack since deleted), and for a while the
-abliterated `Lygodactylus/Qwen3.8-Flash-Next-Uncensored-exl3-4bpw` (`f0cc086`,
-deleted too). Kyojin's image is still `kyojin/`, built as
-`devbox-apps-kyojin`, and its checkout is in `~/opt/kyojin`; how those packs
-were fetched, converted and tried is in
-[llama-server/KYOJIN-INFER.md](llama-server/KYOJIN-INFER.md).
+- **Qwen4 on llama.cpp** (OpenUncensored's Q4_K_M on halo-box's llama.cpp,
+  the `llama-server/` image with its chat template): the compose definition
+  in `5a5591d`. Its model is still in `~/models/qwen4-35b-a3b-uncensored` and
+  its build in `~/src/github.com/halo-box/strix-llama.cpp-qwen4`.
+- **Qwen3.8-Flash-Next on Strata 0.2.4**: `a025f97`. Its pack, models and
+  checkout are where they were, and
+  [llama-server/STRATA.md](llama-server/STRATA.md) has how it was built.
 
-### Going back to the Yamz pack
-
-Kyojin also served `yamz-labs/Qwen3.8-Flash-Next-EXL3-Yamz`
-(revision `247ef39b`) with that pack's runtime uncensor preset, and the pack
-is still in `~/models/qwen3.8-flash-next-exl3-yamz-247ef39b`. Its compose
-definition is the one in `ef00aa7`; to run it again without touching the
-checkout:
+To run either without touching the checkout:
 
 ```bash
-git -C ~/dotfiles show ef00aa7:devbox/apps/compose.anietta.yaml |
-    docker compose -f - --project-directory ~/dotfiles/devbox/apps up -d --no-build llama-server
+git -C ~/dotfiles show 5a5591d:devbox/apps/compose.anietta.yaml |
+    docker compose -f - --project-directory ~/dotfiles/devbox/apps up -d --build llama-server
 ```
 
-Kyojin's image is still there, so nothing is built. Restore the CPU's
-maximum frequency as well (above) if Strata is not coming back. To keep it,
-revert this change through a pull request.
+with the commit wanted. To keep it, revert this change through a pull
+request.
 
-### Going back to llama.cpp
-
-The llama.cpp setup is kept: its image is still `llama-server/`, built as
-`devbox-apps-llama-server` (Kyojin's is `devbox-apps-kyojin`), and its models
-in `~/models/qwen3.8-flash-next*` and its build in
-`~/src/github.com/halo-box/strix-prefill-opt` are where they were. Its compose
-definition is the one in `4562c2f`, the commit before Kyojin. To run it
-again without touching the checkout:
-
-```bash
-git -C ~/dotfiles show 4562c2f:devbox/apps/compose.anietta.yaml |
-    docker compose -f - --project-directory ~/dotfiles/devbox/apps up -d --no-build llama-server
-```
-
-`--no-build` starts the image that is already there, so going back does not
-depend on reaching Docker Hub for the base; if that image is gone, the same
-command with `--build` makes it again. That replaces the container; `qwen38` and the clients see the same name and
-port. To keep it that way, revert the change that brought Kyojin in, through
-a pull request as usual, and run the usual `up -d --build` once it is merged:
-until then, the next `up -d --build` from `~/dotfiles` brings Kyojin back.
+Before Strata 0.2.4 this port served Qwen3.8-Flash-Next on Kyojin, and
+before that on llama.cpp. Kyojin's image is still `kyojin/`, built as
+`devbox-apps-kyojin`, with its checkout in `~/opt/kyojin`; its last compose
+definition, with the `yamz-labs/Qwen3.8-Flash-Next-EXL3-Yamz` pack in
+`~/models/qwen3.8-flash-next-exl3-yamz-247ef39b`, is in `ef00aa7`, and how its
+packs were made is in [llama-server/KYOJIN-INFER.md](llama-server/KYOJIN-INFER.md).
+The Qwen3.8 llama.cpp definition is in `4562c2f`, with its build in
+`~/src/github.com/halo-box/strix-prefill-opt` and its models in
+`~/models/qwen3.8-flash-next*`.
 
 The apps built from local Dockerfiles use the source, venvs and languages
 under `$HOME`, mounted at the same path as in the devbox. All containers run

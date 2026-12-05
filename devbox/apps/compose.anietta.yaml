@@ -26,38 +26,42 @@ services:
   llama-server:
     <<: *app
     container_name: llama-server
-    # Strata (github.com/Niko1221/Strata), built for gfx1151 in the devbox
-    # with its own ROCm (AMD TheRock 7.14.1 under ~/opt/strata-rocm), serving
-    # the abliterated IQ4_XS GGUF llama.cpp served, through a pack made from
-    # it. Kyojin's setup is still in kyojin/, llama.cpp's in llama-server/,
-    # and README.md says how to go back. llama-server/STRATA.md has the build,
-    # the pack and the measurements.
+    # Strata 0.2.26 (github.com/Niko1221/Strata), its Qwen4 engine built for
+    # gfx1151 in the devbox with its own ROCm (AMD TheRock 7.14.1 under
+    # ~/opt/strata-rocm), serving soyaakinohara's Japanese fine-tune of the
+    # abliterated Qwen4-35B-A3B. llama-server/QWEN4.md has the build, the
+    # conversions and the measurements; README.md says how to go back.
     build:
       context: strata
     image: devbox-apps-strata
     environment:
-      STRATA_ROOT: /home/yuanying/src/github.com/Niko1221/Strata
+      STRATA_ROOT: /home/yuanying/src/github.com/Niko1221/Strata-v0.2.26
+      STRATA_EXE: /home/yuanying/src/github.com/Niko1221/Strata-v0.2.26/build-q4lite-halo/strata
+      STRATA_SERVE_DIR: /home/yuanying/src/github.com/Niko1221/Strata-v0.2.26/terminal
       STRATA_SDK: /home/yuanying/opt/strata-rocm/install
-      STRATA_TOKENIZER: /home/yuanying/models/strata-packs/orca-mradermacher-i1-iq4_xs/tokenizer
+      STRATA_TOKENIZER: /home/yuanying/models/strata-qwen4/pack-ja-fixed-iq4q8/tokenizer
+      # The model id the clients were set up with for Qwen3.8-Flash-Next.
       STRATA_MODEL_NAME: qwen3.8-flash-next
       STRATA_LOG: /home/yuanying/.cache/strata/engine.log
       # The Host names besides its own address the server answers (it refuses
       # others, against DNS rebinding): proxyd passes the public name through,
-      # and the devbox reaches it as llama-server.
-      STRATA_ALLOWED_HOSTS: qwen38.oeilvert.dev,llama-server
-      # The CPU picture reader; the GGUF is opened for its vocabulary only.
-      STRATA_VISION_MMPROJ: /home/yuanying/models/qwen3.8-flash-next/Qwen3.8-Flash-Next-Uncensored.mmproj-f16.gguf
-      STRATA_VISION_MODEL: /home/yuanying/models/qwen3.8-flash-next/Qwen3.8-Flash-Next-Uncensored.i1-IQ4_XS.gguf
+      # and the devbox and qwen38-proxy reach it as llama-server.
+      STRATA_ALLOWED_HOSTS: qwen38.oeilvert.dev,llama-server,qwen38-proxy
+      # The CPU picture reader of 0.2.26 (older ones cannot read Qwen4's
+      # tokenizer); the text model is opened for its vocabulary only.
+      STRATA_VISION_EXE: /home/yuanying/src/github.com/Niko1221/Strata-v0.2.26/build-vision/bin/strata-vision
+      STRATA_VISION_MMPROJ: /home/yuanying/models/qwen4-35b-a3b-uncensored-ja-fixed-mxfp4/mmproj-Qwen4-35B-A3B-Uncensored-ja-fixed-BF16.gguf
+      STRATA_VISION_MODEL: /home/yuanying/models/strata-qwen4/ja-fixed-iq4q8-trunk40.gguf
       # The prompt GEMM table for this ROCm's hipBLASLt.
-      STRATA_HIPBLASLT_TUNING: /home/yuanying/src/github.com/Niko1221/Strata/tools/hip/gfx1151-hipblaslt-100401.txt
-      # docs/STRIX_HALO.md's fast configuration. All but the last two round
-      # differently from the engine's default path.
+      STRATA_HIPBLASLT_TUNING: /home/yuanying/src/github.com/Niko1221/Strata-v0.2.26/terminal/tools/hip/gfx1151-hipblaslt-100401.txt
+      # docs/STRIX_HALO.md section 5, the switches that round differently
+      # from the default path: prompt experts, projections and attention on
+      # the matrix cores. They tripled 26K-token prefill here (471 -> 1,524).
       STRATA_PF_FUSED: "1"
       STRATA_IGPU_PROMPT_SET: "1"
       STRATA_PF_SWITCH_MIN_T: "4096"
       STRATA_PREFILL_STREAM_MIN: "128"
       STRATA_PF_F16: "1"
-      STRATA_SH_STREAM: "1"
       STRATA_REFILL_PARTS: "1"
       HF_HUB_OFFLINE: "1"
       TRANSFORMERS_OFFLINE: "1"
@@ -71,40 +75,42 @@ services:
       - "44"
       - "993"
     ipc: host
-    # The engine's arguments, as measured with the CPU capped at 3 GHz.
     command:
+      # The pack and 40-block trunk view of the IQ4_XS (gate/up) / Q8_0 (down)
+      # GGUF made here from the fine-tune's BF16 checkpoint (QWEN4.md).
       - --pack
-      - /home/yuanying/models/strata-packs/orca-mradermacher-i1-iq4_xs
+      - /home/yuanying/models/strata-qwen4/pack-ja-fixed-iq4q8
       - --native
-      - /home/yuanying/models/qwen3.8-flash-next/Qwen3.8-Flash-Next-Uncensored.i1-IQ4_XS.gguf
+      - /home/yuanying/models/strata-qwen4/ja-fixed-iq4q8-trunk40.gguf
+      - --native-dense-gguf
+      - /home/yuanying/models/strata-qwen4/ja-fixed-iq4q8-trunk40.gguf
+      # The n-gram table (unchanged by the fine-tune) from the author's MXFP4
+      # GGUF, whose experts Strata has no GPU kernels for.
       - --ple-gguf
-      - /home/yuanying/models/qwen3.8-flash-next/Qwen3.8-Flash-Next-Uncensored.i1-IQ4_XS.gguf
+      - /home/yuanying/models/qwen4-35b-a3b-uncensored-ja-fixed-mxfp4/Qwen4-35B-A3B-Uncensored-ja-fixed-MXFP4-GGUF.gguf
       - --expert-profile
-      - /home/yuanying/src/github.com/Niko1221/Strata/data/expert-profile.bin
-      # Every expert (61 GiB) in the GPU's cache, read from the GGUF through
-      # the file cache: no RAM arena beside it and no expert left to the CPU,
-      # whose pool drove it to 98 °C with a partial cache.
+      - /home/yuanying/models/strata-qwen4/expert-profile.bin
+      # Every expert (10,240 pairs, 21 GiB) in the GPU's cache, read from the
+      # GGUF through the file cache: none is left to the CPU pool.
       - --expert-cache
-      - "24576"
+      - "10240"
       - --mmap-experts
       - --prefill
       - "16384"
-      - --spec
-      - "4"
-      - --spec-min-p
-      - "0.5"
-      - --mtp
-      - /home/yuanying/models/strata-mtp/rt
-      - --mtp-q4
-      - all
-      - --lookup-chain
-      - "3"
-      - --mtp-window
-      - "8192"
       - --max-context
       - "262144"
       - --kv
       - int8
+      - --vram-reserve-mib
+      - "512"
+      # The MTP head of OpenUncensored's GGUF (the fine-tune did not touch it),
+      # converted by tools/mtp_qwen4_rt.py.
+      - --mtp
+      - /home/yuanying/models/strata-qwen4/mtp-rt
+      - --spec
+      - "3"
+      - --spec-min-p
+      - "0.5"
 
 networks:
   # Created on simone's regied bridge by net-fraction-private, not by compose:

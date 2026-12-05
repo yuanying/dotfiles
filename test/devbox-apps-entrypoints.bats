@@ -157,6 +157,20 @@ strata" ]
     [ -d "${WORK}/log" ]
 }
 
+# Strata 0.2.26 keeps its Qwen4 engine in build-q4lite-halo/ and serve.server in terminal/.
+@test "strata runs the engine and the server that STRATA_EXE and STRATA_SERVE_DIR name" {
+    require jq
+    strata_checkout
+    mkdir -p build-q4lite-halo terminal
+    touch build-q4lite-halo/strata
+    chmod +x build-q4lite-halo/strata
+    run env STRATA_EXE="${WORK}/build-q4lite-halo/strata" STRATA_SERVE_DIR="${WORK}/terminal" \
+        "${APPS}/strata/entrypoint.sh" --pack /packs/p
+    [ "${status}" -eq 0 ]
+    [ "$(jq -r '[.exe, .cwd] | join(" ")' "${STUB_DIR}/config.json")" = "${WORK}/build-q4lite-halo/strata ${WORK}/terminal" ]
+    [ "$(cut -d' ' -f1 "${STUB_DIR}/python.env")" = "${WORK}/terminal" ]
+}
+
 @test "strata puts its own ROCm first and passes the engine switches through" {
     strata_checkout
     run "${APPS}/strata/entrypoint.sh" --pack /packs/p
