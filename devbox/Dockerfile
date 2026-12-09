@@ -463,7 +463,7 @@ RUN \
 # tarball は age/ 以下に本体と age-keygen 他を並べている。鍵を作るのは
 # age-keygen なので、その 2 つを取り出す。
 # renovate: datasource=github-releases depName=FiloSottile/age extractVersion=^v(?<version>.+)$
-ARG AGE_VERSION=1.3.2
+ARG AGE_VERSION=1.4.0
 RUN \
     curl -fsSL https://github.com/FiloSottile/age/releases/download/v${AGE_VERSION}/age-v${AGE_VERSION}-linux-amd64.tar.gz | \
         sudo tar zx --strip-components 1 -C /usr/local/bin age/age age/age-keygen
