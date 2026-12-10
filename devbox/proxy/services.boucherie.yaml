@@ -93,3 +93,12 @@ services:
     viewers:
       logins:
         - yuanying
+  # Windows' screen, keyboard and mouse (devbox/apps): whoever is let in
+  # operates the VM, so only its owner is.
+  - name: kindle-win
+    host: kindle-win
+    port: 8006
+    auth: required
+    viewers:
+      logins:
+        - yuanying

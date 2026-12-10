@@ -17,6 +17,7 @@ On boucherie:
 | `lora-datasets` | 8765 | `~/src/github.com/yuanying/lora_datasets` | `docker restart lora-datasets` |
 | `vmapi` | 8080 | the released image `ghcr.io/yuanying/vmapi` | — see [vmapi](#vmapi) |
 | `gemma-ara` | 8080 | upstream llama.cpp CUDA server | — see [gemma-ara](#gemma-ara) |
+| `kindle-win` | 8006 | the released image `dockurr/windows` | — see [kindle-win](#kindle-win) |
 
 On anietta:
 
@@ -151,7 +152,8 @@ which reached nothing outside, and the builds here carried `network: host`.
 | stop them all and remove the containers | `docker compose -f … down` |
 
 `restart: always` brings every container back after it exits, after a Docker
-restart and after a reboot. Only `down` (or `docker stop`) keeps one down.
+restart and after a reboot (kindle-win is the exception, see
+[kindle-win](#kindle-win)). Only `down` (or `docker stop`) keeps one down.
 The sd-webui "Restart" button exits the process, and the container restart
 policy is what starts it again.
 
@@ -318,3 +320,48 @@ docker compose -f ~/dotfiles/devbox/apps/compose.boucherie.yaml up -d vmapi
 `up` pulls the new tag and replaces the container. The VMs keep running:
 their state is in libvirt, not in the container. vmapi's release notes say
 when a release needs something new in the settings.
+
+## kindle-win
+
+Windows 11 (4 cores, 8 GiB, a 64 GiB disk, with a TPM) for the Kindle app,
+run by [`dockurr/windows`](https://github.com/dockur/windows) in QEMU/KVM. It
+is used only from the browser: proxyd publishes the image's web viewer
+(port 8006) as `https://kindle-win.poissonnerie.dev`, behind the login. RDP
+is not used, and no port is published on the host.
+
+It runs as root, with `NET_ADMIN`, `/dev/kvm` and `/dev/net/tun`, because it
+makes the VM's network itself. For that reason it sees only two directories,
+and not `$HOME` or `/mnt`:
+
+| On the host | In the container | What is in it |
+|---|---|---|
+| `~/kindle-win` | `/storage` | Windows itself: the disk image, the TPM and UEFI state |
+| `~/kindle-win-shared` | `/shared` | the folder Windows sees as `\\host.lan\Data` |
+
+What Windows writes to the shared folder belongs to root on the host.
+
+### Before the first start
+
+Make both directories on the host. They are mounted with
+`create_host_path: false`, so if one is missing the container does not start:
+
+```bash
+mkdir ~/kindle-win ~/kindle-win-shared
+```
+
+The first start downloads the Windows ISO and installs Windows unattended,
+which takes a while. Watch the progress in the viewer or with
+`docker logs -f kindle-win`.
+
+### Operating
+
+```bash
+docker compose -f ~/dotfiles/devbox/apps/compose.boucherie.yaml up -d kindle-win
+```
+
+`docker stop kindle-win` asks Windows to shut down and waits two minutes
+(`stop_grace_period`). Unlike the other apps it restarts `unless-stopped`:
+once stopped it stays down, across a reboot too, until `docker start
+kindle-win` (or the `up` above), so it holds its 8 GiB only while wanted. Windows itself lives in `~/kindle-win` and the shared folder in
+`~/kindle-win-shared`, so removing or recreating the container, or moving the
+image tag, keeps both. Deleting `~/kindle-win` deletes Windows.

@@ -8,7 +8,8 @@
 #
 # vmapi is the exception to the mounts and the build: it is a released image,
 # and it is root on the host through libvirt, so it sees only what it needs
-# (vmapi's docs/adr/0008).
+# (vmapi's docs/adr/0008). kindle-win is one too: a released image that runs
+# as root to drive QEMU, so it sees only its storage and shared folder.
 
 bats_require_minimum_version 1.5.0
 
@@ -37,14 +38,17 @@ built() {
     [ "$(q '.name')" = "devbox-apps" ]
 }
 
-@test "boucherie runs sd-webui, sd-viewer, tageditor, lora-compare, natsumi-live2d, lora-datasets, vmapi and gemma-ara" {
-    [ "$(q '.services | keys | sort | join(" ")')" = "gemma-ara lora-compare lora-datasets natsumi-live2d sd-viewer sd-webui tageditor vmapi" ]
+@test "boucherie runs sd-webui, sd-viewer, tageditor, lora-compare, natsumi-live2d, lora-datasets, vmapi, gemma-ara and kindle-win" {
+    [ "$(q '.services | keys | sort | join(" ")')" = "gemma-ara kindle-win lora-compare lora-datasets natsumi-live2d sd-viewer sd-webui tageditor vmapi" ]
 }
 
 @test "every service is named after itself, restarts always and runs as the devbox user" {
     local s
     for s in $(q '.services | keys | .[]'); do
         [ "$(q ".services.\"${s}\".container_name")" = "${s}" ] || { echo "${s}: name"; return 1; }
+        # A Windows VM that stays down once stopped; QEMU's networking needs
+        # root, and the image brings its own tini.
+        [ "${s}" = "kindle-win" ] && continue
         [ "$(q ".services.\"${s}\".restart")" = "always" ] || { echo "${s}: restart"; return 1; }
         [ "$(q ".services.\"${s}\".user")" = "501:50" ] || { echo "${s}: user"; return 1; }
         [ "$(q ".services.\"${s}\".init")" = "true" ] || { echo "${s}: init"; return 1; }
@@ -82,7 +86,7 @@ built() {
     local s
     for s in $(q '.services | keys | .[]'); do
         if [ "$(q ".services.\"${s}\".build")" = "null" ]; then
-            [ "${s}" = "vmapi" ] || { echo "${s}"; return 1; }
+            [ "${s}" = "vmapi" ] || [ "${s}" = "kindle-win" ] || { echo "${s}"; return 1; }
         fi
     done
 }
@@ -199,6 +203,12 @@ built() {
     [ "$(yq -r '.services[] | select(.name == "vm") | .port' "${services}")" = "8080" ]
     [ "$(yq -r '.services[] | select(.name == "vm") | .auth' "${services}")" = "required" ]
     [ "$(yq -r '.services[] | select(.name == "vm") | .viewers.logins | join(" ")' "${services}")" = "yuanying" ]
+}
+
+@test "kindle-win is root in its container, so it sees only its storage and shared folder and publishes no port" {
+    [ "$(q '[.services.kindle-win.volumes[] | .source + ":" + .target] | sort | join(" ")')" = "/home/yuanying/kindle-win-shared:/shared /home/yuanying/kindle-win:/storage" ]
+    [ "$(q '.services.kindle-win.ports')" = "null" ]
+    [ "$(q '.services.kindle-win.network_mode')" = "null" ]
 }
 
 @test "renovate reads the apps' Dockerfiles" {
