@@ -227,6 +227,55 @@ services:
     networks:
       v6net: {}
 
+  # Windows 11 in QEMU/KVM (github.com/dockur/windows), for the Kindle app.
+  # Used only through the browser viewer on 8006, which proxyd publishes
+  # as kindle-win behind the login; RDP is not used, so 3389 is not
+  # published either. Like vmapi it is shaped unlike the apps above:
+  #
+  # - It is a released image, which Renovate's compose manager follows.
+  # - It runs as root, with NET_ADMIN, /dev/kvm and /dev/net/tun: it makes
+  #   the VM's tap device and NAT itself. So it sees only its storage, not
+  #   $HOME or /mnt.
+  # - The image's own tini is its init, so there is no `init: true`.
+  kindle-win:
+    container_name: kindle-win
+    hostname: kindle-win
+    image: dockurr/windows:6.06
+    # Not always: it holds 8 GiB while it runs, so once stopped it stays
+    # stopped, across a reboot too, until it is started again.
+    restart: unless-stopped
+    # Windows is asked to shut down and given two minutes to do it.
+    stop_grace_period: 2m
+    environment:
+      VERSION: "11"
+      TPM: "Y"
+      RAM_SIZE: 8G
+      CPU_CORES: "4"
+      DISK_SIZE: 64G
+    devices:
+      - /dev/kvm
+      - /dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    volumes:
+      # The disk image and the downloaded ISO. Made by hand first (README.md),
+      # so that Docker does not make it as root.
+      - type: bind
+        source: /home/yuanying/kindle-win
+        target: /storage
+        bind:
+          create_host_path: false
+      # The folder Windows sees as \\host.lan\Data, kept apart from the disk
+      # image so that Windows does not see that.
+      - type: bind
+        source: /home/yuanying/kindle-win-shared
+        target: /shared
+        bind:
+          create_host_path: false
+    # No ports: proxyd reaches the viewer as kindle-win:8006.
+    networks:
+      v6net: {}
+
 # Settings written out here rather than kept in a file: compose copies the
 # content into the container when it is created, so nothing points back into
 # the checkout and nothing has to be made by hand.
