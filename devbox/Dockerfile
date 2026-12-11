@@ -370,7 +370,7 @@ RUN \
 # bin/mac/setup-packages.sh reads this ARG so a Mac runs the same pi.
 # --ignore-scripts is what pi's own docs give for an npm install.
 # renovate: datasource=npm depName=@earendil-works/pi-coding-agent
-ARG PI_VERSION=1.9.0
+ARG PI_VERSION=1.9.1
 RUN sudo /usr/local/bin/npm install -g --ignore-scripts @earendil-works/pi-coding-agent@${PI_VERSION}
 
 # Google Antigravity CLI (Linux amd64, like the other prebuilt tools above).
