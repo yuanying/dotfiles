@@ -12,6 +12,12 @@ HOST=boucherie
 # token is the one value chosen here; the prefix is net-fraction-private's.
 IP6_TOKEN=::151
 
+# poissonnerie has 125 GiB. A runaway process in the devbox once filled RAM
+# and swap and the host thrashed for 40 minutes without a kernel OOM kill
+# (2026-12-11). Cap the devbox, without swap, so the OOM kill happens inside
+# it and the host and the other containers keep about 25 GiB.
+MEMORY_LIMIT=100g
+
 exec docker run \
     -d \
     --name devbox \
@@ -24,6 +30,8 @@ exec docker run \
     --security-opt apparmor=unconfined \
     --ipc=host \
     --restart always \
+    --memory "${MEMORY_LIMIT}" \
+    --memory-swap "${MEMORY_LIMIT}" \
     -it \
     -v /var/run/docker.sock:/var/run/docker.sock \
     -v /run/libvirt:/run/libvirt \
