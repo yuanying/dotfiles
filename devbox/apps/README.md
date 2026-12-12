@@ -186,6 +186,27 @@ change `dataset_root` there and make the container again with
 `configs` and leaves the container as it is, and `docker restart` keeps the
 old copy too.
 
+## lora-datasets
+
+Build the frontend in the devbox with `npm install` and `npm run build` from
+`lora_datasets/web`. The container serves `web/dist/` from that checkout
+and does not include Node.js.
+
+To enable tagging, set `[tagger].dir` in the checkout's `config.toml` to
+`/home/yuanying/src/github.com/corkborg/wd14-tagger-standalone`. The
+container uses that checkout's existing `.venv/bin/python`. The shared
+home mount also includes `~/.cache/huggingface`. The image supplies
+`/usr/bin/python3.12`, the tagger venv's interpreter. For GPU tagging,
+Compose requests one NVIDIA GPU and the tagger venv supplies CUDA 12 and
+cuDNN 9. Keep those libraries in the venv for `onnxruntime-gpu`.
+Without a working NVIDIA runtime, the container cannot start, even if
+tagging is disabled.
+
+The UI makes local Git commits as the checkout owner (UID 501, GID 50).
+Git reads `user.name` and `user.email` from the mounted `~/.gitconfig`.
+The public route still requires GitHub login as `yuanying`. proxyd flushes
+tagging progress events as it receives them.
+
 ## gemma-ara
 
 The server runs the Q4_K_M GGUF of
