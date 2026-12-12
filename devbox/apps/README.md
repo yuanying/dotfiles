@@ -199,6 +199,8 @@ home mount also includes `~/.cache/huggingface`. The image supplies
 `/usr/bin/python3.12`, the tagger venv's interpreter. For GPU tagging,
 Compose requests one NVIDIA GPU and the tagger venv supplies CUDA 12 and
 cuDNN 9. Keep those libraries in the venv for `onnxruntime-gpu`.
+Without a working NVIDIA runtime, the container cannot start, even if
+tagging is disabled.
 
 The UI makes local Git commits as the checkout owner (UID 501, GID 50).
 Git reads `user.name` and `user.email` from the mounted `~/.gitconfig`.

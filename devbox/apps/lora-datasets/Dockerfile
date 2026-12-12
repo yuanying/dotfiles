@@ -1,6 +1,10 @@
+# lora-datasets: the UI for tagging source images, preparing training datasets,
+# and making local Git commits. The image ships uv and git. It also supplies
+# /usr/bin/python3.12 for the mounted wd14 venv. uv keeps the app venv's
+# Python under $HOME.
+
 FROM ghcr.io/astral-sh/uv:0.13.6 AS uv
 
-# The mounted wd14 venv links to Ubuntu 24.04's /usr/bin/python3.12.
 FROM ubuntu:24.04
 
 RUN apt-get update \
