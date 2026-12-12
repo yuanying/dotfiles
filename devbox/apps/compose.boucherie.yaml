@@ -93,15 +93,20 @@ services:
       context: lora-compare
     working_dir: /home/yuanying/src/github.com/yuanying/natsumi-live2d/web
 
-  # Picks LoRA training images out of the lora_datasets repository and
-  # generates sd-scripts settings. It writes datasets into the checkout but
-  # never commits.
+  # Tags source images, prepares training datasets and commits to the checkout.
   lora-datasets:
     <<: *app
     container_name: lora-datasets
     build:
       context: lora-datasets
     working_dir: /home/yuanying/src/github.com/yuanying/lora_datasets
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
 
   # The VM API on qemu:///system (github.com/yuanying/vmapi). It is shaped
   # unlike the apps above on purpose:
