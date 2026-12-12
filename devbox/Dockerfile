@@ -377,7 +377,7 @@ RUN sudo /usr/local/bin/npm install -g --ignore-scripts @earendil-works/pi-codin
 # 公式マニフェストから <版>-<ビルドID>+<SHA-512> を一括更新する。
 # 版の比較には先頭の 3 要素だけを使い、順序が不明なビルド ID は使わない。
 # renovate: datasource=custom.antigravity-cli depName=antigravity-cli versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)-\d+\+[a-f0-9]{128}$
-ARG ANTIGRAVITY_CLI_VERSION=1.5.29-4984632496750592+c1a8daa2fba8a7e03d2281c524bf48ff8f76d83d8f91b8dda24d9638b913eed3c98a83bc7b2d3e46ca285ce908bc363ac0d04332a37b53ffa24bab989f892c26
+ARG ANTIGRAVITY_CLI_VERSION=1.5.30-6546581994995712+de52a594377781005cf96e28736e15f9e198abec6c473a366ada3c96072798d37a6327c8af4e6297e9bada5f3a1419c686588d85d09ac59a38335525d99dc868
 RUN set -eu; \
     release=${ANTIGRAVITY_CLI_VERSION%%+*}; \
     checksum=${ANTIGRAVITY_CLI_VERSION#*+}; \
