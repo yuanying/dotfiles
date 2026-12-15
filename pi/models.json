@@ -169,6 +169,40 @@
           }
         }
       ]
+    },
+    "aimlapi": {
+      "baseUrl": "https://api.aimlapi.com/v1",
+      "api": "openai-completions",
+      "apiKey": "!sops -d --extract '[\"aimlapi_token\"]' '__PI_DIR__/secrets.enc.yaml'",
+      "compat": {
+        "supportsReasoningEffort": true,
+        "thinkingFormat": "openai"
+      },
+      "models": [
+        {
+          "id": "aimlapi/deepseek-v4.1-flash-uncensored",
+          "name": "DeepSeek V4.1 Flash 1214 Uncensored (AI/ML API)",
+          "reasoning": true,
+          "thinkingLevelMap": {
+            "off": "none",
+            "minimal": "low",
+            "low": "low",
+            "medium": "medium",
+            "high": "high",
+            "xhigh": "max",
+            "max": "max"
+          },
+          "input": ["text", "image"],
+          "contextWindow": 1048576,
+          "maxTokens": 131072,
+          "cost": {
+            "input": 0.1,
+            "output": 1,
+            "cacheRead": 0.01,
+            "cacheWrite": 0
+          }
+        }
+      ]
     }
   }
 }
