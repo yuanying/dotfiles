@@ -180,7 +180,7 @@
       },
       "models": [
         {
-          "id": "aimlapi/deepseek-v4.1-flash-uncensored",
+          "id": "aimlapi/deepseek-v4.1-flash-1214-uncensored",
           "name": "DeepSeek V4.1 Flash 1214 Uncensored (AI/ML API)",
           "reasoning": true,
           "thinkingLevelMap": {
