@@ -90,7 +90,7 @@ list never wanted the recommends of podman and virtinst. Moving the copy changes
 - **Editor**: Neovim (default `vi`/`vim`)
 - **Shell**: Zsh with spaceship-prompt, syntax-highlighting, autosuggestions
 - **Go**: gopls, goimports, ghq (installed with `@latest`)
-- **Terminal**: herdr (prebuilt binary)
+- **Terminal**: herdr and Rex Server (prebuilt binaries). Rex starts on the first Rex SSH connection; no systemd service is needed.
 - **Diff viewer**: hunk (prebuilt binary, extracted to `/opt/hunk`)
 - **Phone integration**: moshi-hook (prebuilt binary; see below)
 - **Node.js**: system-wide `node` / `npm` / `npx` / `corepack`, from `node_builder`

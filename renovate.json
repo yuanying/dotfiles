@@ -11,6 +11,14 @@
       "defaultRegistryUrlTemplate": "https://cdn.getmoshi.app/hook/latest/version.txt",
       "format": "plain"
     },
+    "rex": {
+      "description": "Rex Server の stable 版と Linux amd64 配布物のコミット・SHA-256 を一緒に更新する",
+      "defaultRegistryUrlTemplate": "https://blob.superlogical.com/api/releases/rex/stable",
+      "format": "json",
+      "transformTemplates": [
+        "($sha := artifacts[filename = 'rex-linux-amd64.tar.gz'].sha256; {\"releases\": $contains(commit, /^[a-f0-9]{40}$/) and $contains($sha, /^[a-f0-9]{64}$/) ? [{\"version\": version & '+' & commit & '.' & $sha, \"releaseTimestamp\": createdAt}] : []})"
+      ]
+    },
     "antigravity-cli": {
       "description": "Google 公式の Linux amd64 マニフェストから版・ビルド ID・SHA-512 を一組として取得する",
       "defaultRegistryUrlTemplate": "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json",

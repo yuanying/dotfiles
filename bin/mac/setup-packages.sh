@@ -12,6 +12,8 @@ brew install gojq
 # statusline-command.sh が jq を呼ぶ。gojq とは別物なので両方入れる。
 brew install jq
 brew install herdr
+# Rex.app と同梱の rex CLI。更新はアプリに任せる。
+brew install --cask rex-app
 # hunk 本体。hunkdiff プラグインは npm 側の hunk を同梱するので herdr 越しの
 # 利用には不要だが、シェルから直接 hunk を叩く用途があるので単体でも入れる。
 brew install hunk

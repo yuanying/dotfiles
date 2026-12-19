@@ -321,6 +321,21 @@ RUN \
         https://github.com/herdrdev/herdr/releases/download/v${HERDR_VERSION}/herdr-linux-x86_64 && \
     sudo chmod +x /usr/local/bin/herdr
 
+# Rex Server は初回 SSH 接続で自動起動する。版+配布コミット.SHA256 を固定。
+# renovate: datasource=custom.rex depName=rex
+ARG REX_VERSION=1.0.1+fd6318a2a8b1aeb29f554dc25d55aaaa8febbdb0.5edbd023e837b88cc376b547ac0c8408091930ba61cb941e5b429da1e22a19ac
+RUN set -eu; \
+    artifact=${REX_VERSION#*+}; \
+    tmp=$(mktemp -d); \
+    cd "$tmp"; \
+    curl -fsSL -o rex.tar.gz \
+        "https://blob.superlogical.com/download/rex/stable/${artifact%.*}/rex-linux-amd64.tar.gz"; \
+    printf '%s  rex.tar.gz\n' "${artifact##*.}" | sha256sum -c -; \
+    tar -xzf rex.tar.gz rex; \
+    sudo install -m 0755 rex /usr/local/bin/rex; \
+    rex version; \
+    rm -rf "$tmp"
+
 # hunk
 # renovate: datasource=github-releases depName=modem-dev/hunk extractVersion=^v(?<version>.+)$
 ARG HUNK_VERSION=0.25.0
