@@ -223,7 +223,9 @@ docker update --restart unless-stopped gemma-ara
 
 devbox-llm switch glimmer
 devbox-llm status
-curl -fsS http://glimmer:8000/v1/models
+# Exercise model loading after a base image update: CLI --help alone does
+# not load the exported AOTI libraries and misses glibc incompatibilities.
+curl -fsS http://glimmer:8000/v1/models | jq -e 'any(.data[]; .id == "glimmer_1_5")'
 docker port glimmer  # no host mappings
 devbox-llm switch gemma-ara
 devbox-llm stop  # release the GPU, keep both containers and images
