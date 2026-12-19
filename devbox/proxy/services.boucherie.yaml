@@ -86,6 +86,13 @@ services:
     viewers:
       logins:
         - yuanying
+  - name: glimmer
+    host: glimmer
+    port: 8000
+    auth: required
+    viewers:
+      logins:
+        - yuanying
   - name: gemma-ara
     host: gemma-ara
     port: 8080

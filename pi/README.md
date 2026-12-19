@@ -175,6 +175,28 @@ sops はその秘密鍵で復号する。鍵はホストごとに別にして、
 
 `.sops.yaml` と暗号文の受信者が揃っていることは `test/setup-pi.bats` が確かめる。
 
+## glimmer
+
+boucherie で [`devbox-llm switch glimmer`](../devbox/apps/README.md#switching-llms)
+を実行してから `pi --model glimmer/glimmer_1_5` で使う。無検閲版の Muse Glimmer
+1.5 30B NVFP4 Vision。テキストと画像に対応し、コンテキストは 131072 トークン。
+`/thinking` の low / medium / high / xhigh は同名の `reasoning_effort` を送る。
+
+`https://glimmer.poissonnerie.dev/v1` は GitHub ログインでは yuanying のみ許可し、
+Pi は glimmer 専用の無期限 Bearer を使う。運用チェックアウトの宣言を
+`devbox/proxy/bin/devbox-proxy check` で確認し、同じチェックアウトを読む
+プロキシに `devbox/proxy/bin/devbox-proxy reload` で反映する。各端末では
+`bash bin/setup-pi.sh` でモデルを追加する。トークンの更新は boucherie で行う。
+失効時の注意点は下の gemma-ara と同じ。
+
+```bash
+set +x
+set -eo pipefail
+devbox/proxy/bin/devbox-proxy token --service glimmer --user yuanying --ttl 0 |
+  jq -Rse 'rtrimstr("\n") | select(length > 0)' |
+  sops set --value-stdin pi/secrets.enc.yaml '["glimmer_token"]'
+```
+
 ## gemma-ara
 
 `models.json` の `gemma-ara` は boucherie の llama.cpp

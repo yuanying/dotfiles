@@ -38,26 +38,31 @@ built() {
     [ "$(q '.name')" = "devbox-apps" ]
 }
 
-@test "boucherie runs sd-webui, sd-viewer, tageditor, lora-compare, natsumi-live2d, lora-datasets, vmapi, gemma-ara and kindle-win" {
-    [ "$(q '.services | keys | sort | join(" ")')" = "gemma-ara kindle-win lora-compare lora-datasets natsumi-live2d sd-viewer sd-webui tageditor vmapi" ]
+@test "boucherie runs sd-webui, sd-viewer, tageditor, lora-compare, natsumi-live2d, lora-datasets, vmapi, gemma-ara, glimmer and kindle-win" {
+    [ "$(q '.services | keys | sort | join(" ")')" = "gemma-ara glimmer kindle-win lora-compare lora-datasets natsumi-live2d sd-viewer sd-webui tageditor vmapi" ]
 }
 
-@test "every service is named after itself, restarts always and runs as the devbox user" {
+@test "services have stable names and run as the devbox user except Windows" {
     local s
     for s in $(q '.services | keys | .[]'); do
         [ "$(q ".services.\"${s}\".container_name")" = "${s}" ] || { echo "${s}: name"; return 1; }
         # A Windows VM that stays down once stopped; QEMU's networking needs
         # root, and the image brings its own tini.
         [ "${s}" = "kindle-win" ] && continue
-        [ "$(q ".services.\"${s}\".restart")" = "always" ] || { echo "${s}: restart"; return 1; }
+        case $s in
+            glimmer|gemma-ara) restart=unless-stopped ;;
+            *) restart=always ;;
+        esac
+        [ "$(q ".services.\"${s}\".restart")" = "$restart" ] || { echo "${s}: restart"; return 1; }
         [ "$(q ".services.\"${s}\".user")" = "501:50" ] || { echo "${s}: user"; return 1; }
         [ "$(q ".services.\"${s}\".init")" = "true" ] || { echo "${s}: init"; return 1; }
     done
 }
 
-@test "every service built here sees \$HOME and /mnt at the same paths as the devbox" {
+@test "services running user checkouts see \$HOME and /mnt at the same paths as the devbox" {
     local s
     for s in $(built); do
+        [ "$s" = glimmer ] && continue
         q ".services.\"${s}\".volumes[]" | grep -qx '/home/yuanying:/home/yuanying' || { echo "${s}: home"; return 1; }
         q ".services.\"${s}\".volumes[]" | grep -qx '/mnt:/mnt' || { echo "${s}: mnt"; return 1; }
     done
@@ -157,7 +162,7 @@ built() {
 
 @test "no base image floats on latest or goes untagged" {
     local f
-    [ "$(ls "${REPO}"/devbox/apps/*/Dockerfile | wc -l)" -eq 8 ]
+    [ "$(ls "${REPO}"/devbox/apps/*/Dockerfile | wc -l)" -eq 9 ]
     for f in "${REPO}"/devbox/apps/*/Dockerfile; do
         awk '$1 == "FROM" { print $2 }' "${f}" | while read -r image; do
             [[ ${image} == *:* && ${image} != *:latest ]] || { echo "${f}: ${image}"; exit 1; }
