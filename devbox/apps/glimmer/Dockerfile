@@ -1,5 +1,7 @@
 # The wheel carries the CUDA worker, libcudart and Glimmer 1.5 tokenizer.
-FROM python:3.12-slim-bookworm
+# AOTI libraries exported on Ubuntu 24.04 need GLIBC_2.38 at model load;
+# Bookworm's glibc 2.36 can run the CLI but cannot load those libraries.
+FROM python:3.12-slim-trixie
 # renovate: datasource=pypi depName=muse-inference
 ARG MUSE_INFERENCE_VERSION=0.1.0rc6
 RUN pip install --no-cache-dir "muse-inference==${MUSE_INFERENCE_VERSION}" \
