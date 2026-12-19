@@ -48,6 +48,22 @@ EOF
     done
 }
 
+@test "a repository-root skill reuses the existing link without conflicting with a nested skill" {
+    printf 'root skill\n' > "${UPSTREAM}/SKILL.md"
+    git -C "${UPSTREAM}" add SKILL.md
+    git -C "${UPSTREAM}" commit -qm 'Add root skill'
+    printf '%s .\n' "${repo}" >> "${manifest}"
+    ghq get -u "${repo}"
+    mkdir -p "${agents}"
+    ln -s "${clone}" "${agents}/skills"
+
+    run bash "${setup_skills}"
+    [ "$status" -eq 0 ]
+    [ "$(readlink "${agents}/skills")" = "${clone}" ]
+    [ "$(cat "${claude}/skills/SKILL.md")" = 'root skill' ]
+    [ "$(cat "${claude}/listed/SKILL.md")" = first ]
+}
+
 @test "an external skill conflict prevents local and external links in either target" {
     mkdir -p "${claude}/listed"
     run bash "${setup_skills}"
