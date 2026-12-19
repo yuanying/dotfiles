@@ -11,6 +11,8 @@ brew install tree-sitter-cli
 brew install gojq
 # statusline-command.sh が jq を呼ぶ。gojq とは別物なので両方入れる。
 brew install jq
+# setup.sh が外部スキルの checkout を取得・再利用するのに使う。
+brew install ghq
 brew install herdr
 # Rex.app と同梱の rex CLI。更新はアプリに任せる。
 brew install --cask rex-app
