@@ -149,6 +149,12 @@ if [[ "$(uname)" == "Darwin" ]]; then
     ln -sfn "${GHOSTTY_CONFIG}" "${GHOSTTY_DIR}/config"
 fi
 
+# Rex (端末マルチプレクサ) のキー設定。GUI アプリなので macOS だけ。
+if [[ "$(uname)" == "Darwin" ]]; then
+    mkdir -p ~/.config/rex
+    ln -sfn ${ROOT}/../rex/init.lua ~/.config/rex/init.lua
+fi
+
 # Claude Code のカスタムテーマ。どのホストでも両方選べるように全部張る。
 # 実際にどれを使うかは各ホストの ~/.claude/settings.json の theme で決める
 # (このファイルは machine local で dotfiles 管理外)。
