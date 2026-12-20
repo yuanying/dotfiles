@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# boucherie's two servers share a GPU, but not enough VRAM to run together.
+set -euo pipefail
+
+root=$(dirname "$(realpath "$0")")/..
+compose=(docker compose -f "$root/devbox/apps/compose.boucherie.yaml")
+timeout=${DEVBOX_LLM_TIMEOUT:-180}
+
+die() { echo "devbox-llm: $*" >&2; exit 1; }
+
+active() {
+    docker ps --filter label=com.docker.compose.project=devbox-apps \
+        --filter 'name=^/(gemma-ara|glimmer)$' --format '{{.Names}}'
+}
+
+preflight() {
+    local image sources source file files
+    image=$("${compose[@]}" config --images "$1")
+    docker image inspect "$image" >/dev/null || die "build $1 first"
+    sources=$("${compose[@]}" config --format json "$1" | jq -er --arg s "$1" '.services[$s].volumes[].source')
+    while read -r source; do
+        if [[ $1 == glimmer ]]; then
+            files=("$source/model.pte" "$source/aoti_cuda_blob.ptd" "$source/pos_embed.bin")
+        else
+            files=("$source")
+        fi
+        for file in "${files[@]}"; do
+            [[ -f $file && -r $file && -s $file ]] || die "missing or unreadable: $file"
+        done
+    done <<< "$sources"
+    command -v curl >/dev/null || die 'curl required'
+}
+
+# Docker top and NVML both report host PIDs. Don't wait for a completely
+# empty GPU: other workloads on this machine must be left alone.
+stop_server() {
+    local pids gpu deadline
+    # A crash-looping server may exit before Docker can list its processes.
+    if ! pids=$(docker top "$1" -eo pid | awk '/^[[:space:]]*[0-9]+$/ {print $1}'); then
+        "${compose[@]}" stop "$1" || return 1
+        [[ $(docker inspect -f '{{.State.Running}}' "$1") == false ]]
+        return
+    fi
+    "${compose[@]}" stop "$1" || return 1
+    deadline=$((SECONDS + 30))
+    while :; do
+        gpu=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader,nounits) || return 1
+        if [[ -z $gpu || -z $pids ]] || ! grep -Fxq "$pids" <<< "$gpu"; then return 0; fi
+        (( SECONDS < deadline )) || { echo "GPU still in use by $1" >&2; return 1; }
+        sleep 1
+    done
+}
+
+ready() {
+    local port model deadline=$((SECONDS + timeout))
+    case $1 in
+        glimmer) port=8000; model=glimmer_1_5 ;;
+        gemma-ara) port=8080; model=gemma-4-31b-it-ara-heretic ;;
+    esac
+    until curl --noproxy '*' -fs --max-time 3 "http://$1:$port/v1/models" |
+        jq -e --arg id "$model" 'any(.data[]; .id == $id)' >/dev/null; do
+        (( SECONDS < deadline )) || { echo "$1 not ready" >&2; return 1; }
+        sleep 2
+    done
+    echo "$1 ready"
+}
+
+rollback() {
+    trap - EXIT INT TERM
+    echo 'switch failed; restoring previous state' >&2
+    local running
+    running=$(active)
+    if [[ $running == "$target" ]]; then
+        stop_server "$target" || die "could not release $target; check docker ps"
+    fi
+    if [[ -n $previous ]]; then
+        # Start the original container, even if a newer image has been built.
+        "${compose[@]}" start "$previous"
+        ready "$previous"
+    fi
+    exit 1
+}
+
+case "$#:${1:-}:${2:-}" in
+    1:status:|1:stop:|2:switch:glimmer|2:switch:gemma-ara) ;;
+    *) die 'usage: devbox-llm {status|stop|switch glimmer|switch gemma-ara}' ;;
+esac
+[[ $timeout =~ ^[0-9]+$ ]] || die 'invalid DEVBOX_LLM_TIMEOUT'
+mkdir -p "$HOME/.cache"
+exec 9>"$HOME/.cache/devbox-llm.lock"
+flock -n 9 || die 'another devbox-llm command is running'
+previous=$(active)
+case $1 in
+    status) echo "${previous:-stopped}"; exit 0 ;;
+    stop)
+        for server in $previous; do stop_server "$server"; done
+        exit 0 ;;
+esac
+
+target=$2
+[[ $previous != *$'\n'* ]] || die 'both running; run devbox-llm stop first'
+if [[ $previous == "$target" ]]; then ready "$target"; exit 0; fi
+preflight "$target"
+trap rollback EXIT
+trap 'exit 1' INT TERM
+if [[ -n $previous ]]; then stop_server "$previous"; fi
+"${compose[@]}" up -d --no-deps --no-build --pull never "$target"
+ready "$target"
+trap - EXIT INT TERM

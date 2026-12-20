@@ -16,6 +16,7 @@ On boucherie:
 | `natsumi-live2d` | 8080 | `~/src/github.com/yuanying/natsumi-live2d/web` (lora-compare's image) | nothing — nginx serves the files as they are |
 | `lora-datasets` | 8765 | `~/src/github.com/yuanying/lora_datasets` | `docker restart lora-datasets` |
 | `vmapi` | 8080 | the released image `ghcr.io/yuanying/vmapi` | — see [vmapi](#vmapi) |
+| `glimmer` | 8000 | muse-inference with Glimmer 1.5 Vision | — see [switching LLMs](#switching-llms) |
 | `gemma-ara` | 8080 | upstream llama.cpp CUDA server | — see [gemma-ara](#gemma-ara) |
 | `kindle-win` | 8006 | the released image `dockurr/windows` | — see [kindle-win](#kindle-win) |
 
@@ -88,7 +89,7 @@ git -C ~/dotfiles show a025f97:devbox/apps/compose.anietta.yaml |
 with the commit wanted. To keep it, revert this change through a pull
 request.
 
-The apps built from local Dockerfiles use the source, venvs and languages
+Except for Glimmer, the apps built from local Dockerfiles use the source, venvs and languages
 under `$HOME`, mounted at the same path as in the devbox. All containers run
 as the devbox user (UID 501, group `staff`). What the apps write belongs to the
 same user as everything else, and when an app runs from a checkout, that is
@@ -131,7 +132,7 @@ socket, or on the host itself. The compose file is found by host name:
 docker compose -f ~/dotfiles/devbox/apps/compose.$(hostname -s).yaml up -d --build
 ```
 
-That builds the images and starts whatever is not running, and it is also how
+That skips the two profiled LLMs. For the rest it builds the images and starts whatever is not running, and it is also how
 a change to a `Dockerfile` or to the compose file takes effect. The project
 name is fixed in the file, so it does not matter which checkout the command is
 run from: a worktree used to try a change and `~/dotfiles` manage the same
@@ -149,11 +150,11 @@ which reached nothing outside, and the builds here carried `network: host`.
 | see what is running | `docker compose -f … ps` |
 | follow a log | `docker logs -f sd-webui` |
 | restart one | `docker restart sd-viewer` |
-| stop them all and remove the containers | `docker compose -f … down` |
+| stop and remove unprofiled containers | `docker compose -f … down` |
 
 `restart: always` brings every container back after it exits, after a Docker
-restart and after a reboot (kindle-win is the exception, see
-[kindle-win](#kindle-win)). Only `down` (or `docker stop`) keeps one down.
+restart and after a reboot except for [kindle-win](#kindle-win) and the
+[LLMs](#switching-llms). Only `down` (or `docker stop`) keeps one down.
 The sd-webui "Restart" button exits the process, and the container restart
 policy is what starts it again.
 
@@ -207,6 +208,56 @@ Git reads `user.name` and `user.email` from the mounted `~/.gitconfig`.
 The public route still requires GitHub login as `yuanying`. proxyd flushes
 tagging progress events as it receives them.
 
+## Switching LLMs
+
+Run these **inside boucherie's devbox**, where both Docker and the servers'
+internal DNS names are available. `bin/setup.sh` links `devbox-llm` into
+`~/bin`; before setup use the checkout's `bin/devbox-llm` directly.
+
+```bash
+# From devbox/apps. Build each image once; never run up with both profiles.
+docker compose -f compose.boucherie.yaml build glimmer
+docker compose -f compose.boucherie.yaml build gemma-ara
+# One-time migration if the old gemma-ara container still uses restart: always:
+docker update --restart unless-stopped gemma-ara
+
+devbox-llm switch glimmer
+devbox-llm status
+# Exercise model loading after a base image update: CLI --help alone does
+# not load the exported AOTI libraries and misses glibc incompatibilities.
+curl -fsS http://glimmer:8000/v1/models | jq -e 'any(.data[]; .id == "glimmer_1_5")'
+docker port glimmer  # no host mappings
+devbox-llm switch gemma-ara
+devbox-llm stop  # release the GPU, keep both containers and images
+```
+
+Each has its own profile and `restart: unless-stopped`: a normal Compose
+`up` starts neither, and a Docker restart brings back only the one left
+running. Use the switcher, not `docker start` or a wildcard profile. Stop
+any standalone copy before the first switch. Both routes stay registered;
+the inactive one has no backend.
+
+The switcher locks across checkouts, checks the target image and model files,
+stops the previous server, waits for its GPU processes to disappear, and
+starts only the target. Other GPU users are not stopped. It waits up to
+180 seconds (`DEVBOX_LLM_TIMEOUT`) for the expected ID at `/v1/models`.
+A failed switch stops the target and starts the previous container again.
+Check `docker logs glimmer`, `docker logs gemma-ara` and `nvidia-smi` on
+failure. Switching to the running server only checks readiness; to apply
+a rebuild, stop it first and then switch back.
+
+### Glimmer
+
+The image contains the CUDA worker and tokenizer, not weights. Put the
+SM120 NVFP4 Vision export of `Bzzimmy/Muse-Glimmer-1.5-30B-NVFP4-Uncensored`
+(with the official assistant and vision projector) in
+`~/model/muse-glimmer-uncensored/exports/cuda-nvfp4-text-vision/`:
+`model.pte` with the vision encoder, `aoti_cuda_blob.ptd` and `pos_embed.bin`
+from the same export. Only this directory is mounted, read-only.
+The server detects vision from the encoder and position embeddings.
+The OpenAI-compatible API is at `http://glimmer:8000/v1` inside the devbox
+and [behind the proxy for Pi](../../pi/README.md#glimmer) elsewhere.
+
 ## gemma-ara
 
 The server runs the Q4_K_M GGUF of
@@ -232,9 +283,9 @@ recreate the other apps to test it:
 
 ```bash
 compose=(docker compose -f compose.boucherie.yaml)
-"${compose[@]}" config --quiet
+"${compose[@]}" --profile gemma-ara config --quiet
 "${compose[@]}" build gemma-ara
-"${compose[@]}" up -d --no-deps --no-build --wait --wait-timeout 180 gemma-ara
+devbox-llm switch gemma-ara
 ```
 
 Check the server internally and from the devbox container that runs proxyd:

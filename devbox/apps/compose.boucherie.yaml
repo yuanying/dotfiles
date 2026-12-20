@@ -6,7 +6,7 @@
 # manages the same containers. Nothing below points into the checkout at run
 # time: the entrypoints are baked into the images and settings that live
 # here are written out under configs. Most apps mount $HOME and /mnt at
-# the same paths the devbox sees; vmapi and gemma-ara mount only what they
+# the same paths the devbox sees; vmapi and the LLMs mount only what they
 # need.
 
 name: devbox-apps
@@ -161,9 +161,36 @@ services:
     networks:
       v6net: {}
 
+  # Start only by name through devbox-llm, never together on this GPU.
+  glimmer:
+    container_name: glimmer
+    profiles: [glimmer]
+    restart: unless-stopped
+    init: true
+    user: "501:50"
+    build:
+      context: glimmer
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    volumes:
+      - type: bind
+        source: /home/yuanying/model/muse-glimmer-uncensored/exports/cuda-nvfp4-text-vision
+        target: /model
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      v6net: {}
+
   gemma-ara:
     container_name: gemma-ara
-    restart: always
+    profiles: [gemma-ara]
+    restart: unless-stopped
     init: true
     user: "501:50"
     build:
