@@ -10,3 +10,6 @@
 # テーマ選択は themes/host.zsh にまとめる。
 
 # vim: set ft=zsh :
+
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
