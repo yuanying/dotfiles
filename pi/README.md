@@ -273,6 +273,24 @@ OpenAI 互換 API (`https://api.orcarouter.ai/v1`) を使う。モデルの仕�
   そのため `thinkingLevelMap` で `off` を使えなくし、`minimal` は `low`、`medium` は `high`、
   `xhigh` は `max` に寄せている。
 
+## aimlapi
+
+`models.json` の `aimlapi` は [AI/ML API](https://aimlapi.com/) の OpenAI 互換 API
+(`https://api.aimlapi.com/v1`) を使う。モデルの仕様は
+[Hugging Face のモデルカード](https://huggingface.co/aimlapi/DeepSeek-V4.1-Flash-1214-Uncensored) と
+[モデルページ](https://aimlapi.com/models/aimlapi-deepseek-v4-1-flash-uncensored) を写している
+(料金は割引前の定価)。
+
+- `aimlapi/deepseek-v4.1-flash-1214-uncensored` は DeepSeek V4.1 Flash 1214 から拒否を取り除いたもの。
+  カードや販売ページは `aimlapi/deepseek-v4.1-flash-uncensored` を案内しているが、
+  `GET /models` ではそちらは 12/01 公開の別のモデルで、1214 と割引はこちらの ID に付いている。
+  出力はモデレーションされない。
+- API キーは qwen38 と同じく `secrets.enc.yaml` の `aimlapi_token` に置く。
+  入れる・替えるときは `sops set --value-stdin pi/secrets.enc.yaml '["aimlapi_token"]'` に
+  JSON 文字列 (`"<キー>"`) を標準入力から渡す。
+- effort は `reasoning_effort` の `none` / `low` / `medium` / `high` / `max` を受け取る。
+  `thinkingLevelMap` で `off` を `none`、`minimal` を `low`、`xhigh` を `max` に寄せている。
+
 ## auto mode
 
 `@czottmann/pi-automode` を使う。既定では無効 (`autoMode.enabled: false`) で、書き込みの
