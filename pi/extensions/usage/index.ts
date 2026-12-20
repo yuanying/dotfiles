@@ -29,6 +29,7 @@ import {
 	recordWindows,
 	type Usage,
 } from "./core.ts";
+import { appendSample, type Observation, recentHistory, replySample } from "./history.ts";
 
 const STATUS_KEY = "usage";
 const CONFIG_FILE = "usage.json";
@@ -116,6 +117,16 @@ export default function usage(pi: ExtensionAPI): void {
 	let controller: AbortController | undefined;
 
 	const sourceOf = (ctx: ExtensionContext) => SOURCES[ctx.model?.provider ?? ""];
+	let warned = false;
+
+	function record(ctx: ExtensionContext, observation: Observation): void {
+		try {
+			appendSample(getAgentDir(), { at: Date.now(), session: ctx.sessionManager.getSessionId(), ...observation });
+		} catch {
+			if (!warned && ctx.hasUI) ctx.ui.notify("Claude の利用履歴を保存できません", "warning");
+			warned = true;
+		}
+	}
 
 	function show(ctx: ExtensionContext, value: Usage | undefined): void {
 		const theme = ctx.ui.theme;
@@ -128,7 +139,13 @@ export default function usage(pi: ExtensionAPI): void {
 		const current = new AbortController();
 		controller = current;
 		try {
-			return await cachedQuery(cachePath(source), maxAgeMs, () => source.fetch(ctx, current.signal));
+			return await cachedQuery(cachePath(source), maxAgeMs, async () => {
+				const usage = await source.fetch(ctx, current.signal);
+				if (source === CLAUDE && usage?.windows.length) {
+					record(ctx, { type: "meter", source: "api", windows: [...usage.windows, ...(usage.details ?? [])] });
+				}
+				return usage;
+			});
 		} finally {
 			if (controller === current) controller = undefined;
 		}
@@ -171,11 +188,25 @@ export default function usage(pi: ExtensionAPI): void {
 		if (ctx.hasUI) void refresh(ctx);
 	});
 	pi.on("after_provider_response", (event, ctx) => {
-		if (!ctx.hasUI || sourceOf(ctx) !== CLAUDE) return;
+		if (sourceOf(ctx) !== CLAUDE) return;
 		const windows = parseClaudeRateLimitHeaders(event.headers);
-		if (windows) show(ctx, recordWindows(cachePath(CLAUDE), windows));
+		if (!windows) return;
+		record(ctx, { type: "meter", source: "headers", windows });
+		if (ctx.hasUI) show(ctx, recordWindows(cachePath(CLAUDE), windows));
+	});
+	pi.on("message_end", ({ message }, ctx) => {
+		if (message.role !== "assistant" || SOURCES[message.provider] !== CLAUDE) return;
+		const sample = replySample(message, pi.getThinkingLevel());
+		if (sample) record(ctx, sample);
 	});
 	pi.on("session_shutdown", async (_event, ctx) => stop(ctx));
+
+	pi.registerCommand("usage-history", {
+		description: "Claude の直近48時間の5時間枠ごとに消費率とpiのAPI換算額を表示する",
+		handler: async (_args, ctx) => {
+			ctx.ui.notify(recentHistory(getAgentDir(), Date.now()), "info");
+		},
+	});
 
 	pi.registerCommand("usage", {
 		description: "Claude / ChatGPT サブスクリプションの利用率を取り直して詳しく表示する",
