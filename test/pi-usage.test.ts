@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
+import { appendSample, recentHistory, replySample } from "../pi/extensions/usage/history.ts";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -31,6 +32,36 @@ const HOUR = 60 * 60 * 1_000;
 function cacheFile(): string {
 	return join(mkdtempSync(join(tmpdir(), "pi-usage-test-")), "cache.json");
 }
+
+test("bridge の金額が 0 でもトークン内訳から概算し、会話本文は履歴に残さない", () => {
+	const message = {
+		provider: "claude-bridge", model: "claude-opus-5-5", content: "秘密",
+		usage: { input: 1000, output: 1000, cacheRead: 10000, cacheWrite: 1000, cost: { total: 0 } },
+	};
+	assert.deepEqual(replySample(message, "high"), {
+		type: "reply", provider: "claude-bridge", model: "claude-opus-5-5", effort: "high",
+		input: 1000, output: 1000, cacheRead: 10000, cacheWrite: 1000, estimatedUsd: 0.034,
+	});
+});
+
+test("日付をまたぐ5h枠をセッション横断で集計し、リセット時刻の応答は次の枠に含める", () => {
+	const dir = mkdtempSync(join(tmpdir(), "pi-history-"));
+	const reset = Date.parse("2026-12-18T01:00:00Z");
+	const reply = {
+		type: "reply" as const, provider: "claude-bridge", model: "opus", effort: "high",
+		input: 100, output: 50, cacheRead: 0, cacheWrite: 0, estimatedUsd: 0.25,
+	};
+	appendSample(dir, { ...reply, session: "a", at: reset - 2 * HOUR });
+	appendSample(dir, { ...reply, session: "b", at: reset - 100 });
+	appendSample(dir, { ...reply, session: "b", at: reset, estimatedUsd: undefined });
+	appendSample(dir, { type: "meter", session: "a", at: reset - 50, source: "headers",
+		windows: [{ label: "5h", used: 95, resetsAt: reset }] });
+	appendSample(dir, { type: "meter", session: "b", at: reset + 100, source: "api",
+		windows: [{ label: "5h", used: 2, resetsAt: reset + 5 * HOUR }] });
+	const report = recentHistory(dir, reset + HOUR);
+	assert.match(report, /95\.0%  2件 約\$0\.50/);
+	assert.match(report, /2\.0%  1件 単価不明/);
+});
 
 test("Claude's usage API puts 5h and 1w in the footer and the per-model weeks in details", () => {
 	const usage = normalizeClaudeUsage({

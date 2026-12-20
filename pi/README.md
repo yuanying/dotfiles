@@ -35,6 +35,19 @@
     `/login anthropic` の認証で読む。応答に付く `anthropic-ratelimit-unified-*`
     ヘッダーでも更新する。`pi-claude-bridge` は Claude Code の報告をこのヘッダーに
     して渡すので、`/login anthropic` の無いホストでも最初の応答の後から出る。
+    - `/usage-history` で直近48時間に観測した Claude の5時間枠ごとに、初回と最終の
+      消費率、この端末の pi の応答数・API 換算額を表示する。時刻はローカル時刻。
+      枠の終端は観測したリセット時刻、始端はその5時間前。消費率はアカウント全体で、
+      別端末の利用や記録開始前の分も含み得る。応答は完了時刻で集計する。
+    - `~/.pi/agent/usage-claude-YYYY-MM-DD.jsonl` (UTC 日別、追記、自動削除なし) に
+      全セッションの観測を保存する。`meter` は API / ヘッダーで実際に取得した
+      5h・週間枠などの消費率とリセット時刻、`reply` はモデル、provider、推論レベル、
+      入出力・キャッシュ読み書きトークン数と概算額。共通の `session` はセッション ID、
+      `at` と `resetsAt` は Unix ミリ秒。会話本文・認証情報は記録しない。
+      不要な日付のファイルは削除してよい。過去のセッションからの復元はしない。
+    - 金額は `extensions/usage/history.ts` の標準 API 単価での概算で、課金額や
+      契約枠ではない。キャッシュ書き込みは bridge が1時間、直接利用が5分と仮定。
+      単価が未登録のモデルを含む枠は合計額を出さない。
   - ChatGPT (`openai` / `openai-codex`): ChatGPT の API を `/login openai-codex` の
     認証で読む。`openai` の認証はこの API に拒まれるので、同じアカウント・
     ワークスペースで `/login openai-codex` も一度行う (モデルは `openai` のままでよい)。
