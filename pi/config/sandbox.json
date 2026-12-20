@@ -16,6 +16,8 @@
     "herdr",
     "~/bin/herdr-task-worktree",
     "~/.agents/skills/herdr-tasks/scripts/prompt-agent.sh",
-    "~/.agents/skills/herdr-tasks/scripts/write-task-agents.sh"
+    "~/.agents/skills/herdr-tasks/scripts/write-task-agents.sh",
+    "~/.agents/skills/herdr-tasks/scripts/answer-agent.sh",
+    "~/.agents/skills/herdr-tasks/scripts/backend.sh"
   ]
 }

@@ -317,7 +317,9 @@ OpenAI 互換 API (`https://api.orcarouter.ai/v1`) を使う。モデルの仕�
   コマンドを打ち込めるので、herdr 自体の管理 (`server` / `update` / `config` など) と
   一緒に分類器に残す。
 - worktree ラッパー `~/bin/herdr-task-worktree` と、herdr-tasks スキルの
-  `scripts/prompt-agent.sh` / `scripts/write-task-agents.sh`。
+  `scripts/prompt-agent.sh` / `scripts/write-task-agents.sh` / `scripts/answer-agent.sh` /
+  `scripts/backend.sh`。後ろの 2 つは herdr / Rex のソケットに接続するので、
+  サンドボックスの `excludedCommands` にも入れている。
 
 Bash のパターンは文字どおりに照合され (`~` も `$HOME` も展開されない)、ホームは
 ホストごとに違う。そのためスクリプトの絶対パスは `__HOME__` で書き、setup がコピーする

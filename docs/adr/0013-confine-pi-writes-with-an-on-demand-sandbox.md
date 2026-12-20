@@ -65,7 +65,8 @@ both against the same write allowlist. Only the user turns it on or off.**
   allowlist or inside a denied path.
 - **Opening the way out.** `excludedCommands` lists executables whose calls run
   outside the sandbox; the default is `herdr` and the herdr-tasks helpers
-  (`~/bin/herdr-task-worktree`, `prompt-agent.sh`, `write-task-agents.sh`). A
+  (`~/bin/herdr-task-worktree`, `prompt-agent.sh`, `write-task-agents.sh`,
+  `answer-agent.sh`, `backend.sh`). A
   call is excluded only when it is a single simple command: plain words and
   quoted strings, with no `$`, backticks, operators, redirections or
   assignments. Its executable, resolved through `PATH` and `realpath` outside
