@@ -50,10 +50,16 @@
       "bash(__HOME__/bin/herdr-task-worktree *)",
       "bash(__HOME__/.agents/skills/herdr-tasks/scripts/prompt-agent.sh *)",
       "bash(__HOME__/.agents/skills/herdr-tasks/scripts/write-task-agents.sh *)",
+      "bash(__HOME__/.agents/skills/herdr-tasks/scripts/answer-agent.sh *)",
+      "bash(__HOME__/.agents/skills/herdr-tasks/scripts/backend.sh *)",
       "bash(__HOME__/.claude/skills/herdr-tasks/scripts/prompt-agent.sh *)",
       "bash(__HOME__/.claude/skills/herdr-tasks/scripts/write-task-agents.sh *)",
+      "bash(__HOME__/.claude/skills/herdr-tasks/scripts/answer-agent.sh *)",
+      "bash(__HOME__/.claude/skills/herdr-tasks/scripts/backend.sh *)",
       "bash(__HOME__/src/github.com/yuanying/herdr-tasks/scripts/prompt-agent.sh *)",
-      "bash(__HOME__/src/github.com/yuanying/herdr-tasks/scripts/write-task-agents.sh *)"
+      "bash(__HOME__/src/github.com/yuanying/herdr-tasks/scripts/write-task-agents.sh *)",
+      "bash(__HOME__/src/github.com/yuanying/herdr-tasks/scripts/answer-agent.sh *)",
+      "bash(__HOME__/src/github.com/yuanying/herdr-tasks/scripts/backend.sh *)"
     ]
   }
 }
