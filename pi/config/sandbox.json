@@ -2,8 +2,8 @@
   "enabled": true,
   "allowWrite": [
     "~/.cache",
-    "~/pkg/mod",
-    "~/go/pkg/mod",
+    "~/pkg",
+    "~/go/pkg",
     "~/.npm",
     "~/.cargo",
     "~/.asdf/installs",
