@@ -15,3 +15,6 @@ rex.bind("ctrl+q>j", "pane.focus", { direction = "down" })
 rex.bind("ctrl+q>k", "pane.focus", { direction = "up" })
 rex.bind("ctrl+q>h", "pane.focus", { direction = "left" })
 rex.bind("ctrl+q>l", "pane.focus", { direction = "right" })
+
+-- Copy mode: enter with prefix+[ as in tmux.
+rex.bind("ctrl+q>[", "pane.copy_mode.enter")
