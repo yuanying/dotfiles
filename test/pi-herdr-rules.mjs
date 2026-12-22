@@ -9,7 +9,7 @@ if (process.argv[2]) {
   assert.ok(allowed(helper + args));
   assert.ok(!policy.allow.some(rule => rule.includes('__HOME_REGEX__')));
   const scripts = `${process.env.HOME}/src/github.com/yuanying/herdr-tasks/scripts`;
-  const prompt = `${scripts}/prompt-agent.sh work-task "worker として ADR を作成し、push・PR 作成してください。\n実装とマージはしないでください。"`;
+  const prompt = `${scripts}/backend.sh prompt /task work-task "worker として ADR を作成し、push・PR 作成してください。\n実装とマージはしないでください。"`;
   assert.ok(allowed(prompt));
   for (const dir of ['.agents/skills/herdr-tasks', '.claude/skills/herdr-tasks']) {
     assert.ok(allowed(`${process.env.HOME}/${dir}/scripts/write-task-agents.sh /task`));
@@ -19,15 +19,15 @@ if (process.argv[2]) {
     `${scripts}/../other.sh`,
     `${scripts}/nested/other.sh`,
     `${scripts}/other.py`,
-    `${scripts}/prompt-agent.sh work-task "$PROMPT"`,
-    `${scripts}/prompt-agent.sh work-task "$(other)"`,
-    `${scripts}/prompt-agent.sh work-task "\u0060other\u0060"`,
-    `${scripts}/prompt-agent.sh work-task "hello"; other`,
-    `${scripts}/prompt-agent.sh work-task "hello" && other`,
-    `${scripts}/prompt-agent.sh work-task "hello" | sh`,
-    `${scripts}/prompt-agent.sh work-task "hello" > /tmp/output`,
-    `${scripts}/prompt-agent.sh work-task "hello"\nother`,
-    `${scripts}/prompt-agent.sh work-task "unterminated`,
+    `${scripts}/backend.sh prompt /task work-task "$PROMPT"`,
+    `${scripts}/backend.sh prompt /task work-task "$(other)"`,
+    `${scripts}/backend.sh prompt /task work-task "\u0060other\u0060"`,
+    `${scripts}/backend.sh prompt /task work-task "hello"; other`,
+    `${scripts}/backend.sh prompt /task work-task "hello" && other`,
+    `${scripts}/backend.sh prompt /task work-task "hello" | sh`,
+    `${scripts}/backend.sh prompt /task work-task "hello" > /tmp/output`,
+    `${scripts}/backend.sh prompt /task work-task "hello"\nother`,
+    `${scripts}/backend.sh prompt /task work-task "unterminated`,
     prompt.replace('herdr-tasks/scripts', 'other/scripts'),
     prompt.replace('home.test+', 'homeXtest'),
   ]) assert.ok(!allowed(command), command);
@@ -64,44 +64,15 @@ if (process.argv[2]) {
     helper + ' --repo $REPO',
   ]) assert.ok(!allowed(command), command);
 }
+assert.ok(allowed('~/bin/herdr-task-worktree --repo /repo --path /task/worktrees/branch --branch feature --base abc123'));
+// The task helpers remain trusted, but the terminal CLI no longer is.
 for (const command of [
   'herdr agent list',
-  'herdr workspace create --cwd /home/user/.local/state/herdr-tasks/task --label "#42-task" --no-focus',
-  "herdr agent prompt coord-task 'Read TASK.md and proceed.'",
-  'herdr agent start worker --kind claude --pane pane-id',
+  'herdr workspace create --cwd /task',
   'herdr pane send-keys --pane pane-id Enter',
-  'herdr tab create --workspace id --cwd /task/worktrees/branch --no-focus',
   'herdr tab close w14:t2',
   '/usr/local/bin/herdr tab close wA:tB',
-  '~/bin/herdr-task-worktree --repo /repo --path /task/worktrees/branch --branch feature --base abc123',
-]) assert.ok(allowed(command), command);
-for (const command of [
-  'herdr agent list; touch /tmp/evil',
-  'herdr agent list\ntouch /tmp/evil',
-  'herdr agent list\n',
-  'herdr agent list && other',
-  'herdr agent list | sh',
-  'herdr agent list > /tmp/file',
-  'herdr agent list $(other)',
-  'herdr agent prompt name "`other`"',
-  'herdr agent prompt name "$PROMPT"',
-  'herdr agent prompt name "$(other)"',
-  'herdr agent list &',
-  'herdr workspace close id',
-  'herdr tab close id',
-  'herdr tab close',
-  'herdr tab close w14:t2 --force',
-  'herdr tab close w14:t2 w14:t3',
-  'herdr tab close $TAB_ID',
-  'herdr tab close w14:t2; other',
-  'herdr tab close w14:t2 && other',
-  'herdr tab close w14:t2\n',
-  'herdr pane run --command other',
-  'herdr pane send-text --text other',
-  'herdr worktree create --path /outside',
-  'herdr worktree remove --force',
-  'herdr server stop',
-  'herdr update',
+  'herdr worktree list',
   '~/bin/herdr-task-worktree --repo /repo; other',
   'git worktree add /outside',
 ]) assert.ok(!allowed(command), command);

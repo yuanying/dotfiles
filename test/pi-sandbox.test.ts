@@ -163,6 +163,20 @@ test("simple commands: words and quotes pass, anything the shell would expand do
 	}
 });
 
+test("the default sandbox excludes the Rex backend but not the herdr CLI", () => {
+	const home = scratch();
+	const cwd = join(home, "proj");
+	const scripts = join(home, ".agents/skills/herdr-tasks/scripts");
+	mkdirSync(cwd);
+	mkdirSync(scripts, { recursive: true });
+	executable(join(scripts, "backend.sh"));
+	executable(join(scripts, "herdr"));
+	const settings = readSettingsFile(join(import.meta.dirname, "../pi/config/sandbox.json"));
+	const policy = policyIn(cwd, home, settings);
+	assert.equal(checkExcluded(policy, "~/.agents/skills/herdr-tasks/scripts/backend.sh wait /task work-task", cwd, home, scripts).excluded, true);
+	assert.equal(checkExcluded(policy, "herdr agent list", cwd, home, scripts).excluded, false);
+});
+
 test("excluded commands: only the listed file, called as a simple command, runs outside", () => {
 	const home = scratch();
 	const cwd = join(home, "proj");

@@ -268,3 +268,17 @@ Consequences:
   choices then are to run such commands outside the sandbox
   (`excludedCommands`) and turn it off, to accept the path and keep it on, or
   to make it a setting chosen per host or project.
+
+## Revision (2026-12-22): narrow the default exclusions for herdr-tasks
+
+herdr-tasks now uses Rex only. The default exclusions described above for
+herdr and its retired helpers are historical. Keep the task helpers that
+need access outside the sandbox, not either terminal CLI. This keeps direct
+CLI calls inside the sandbox by default, where they cannot reach the server
+socket. Existing local exclusions still apply.
+
+## References
+
+- [herdr-tasks: Rex の運用](https://github.com/yuanying/herdr-tasks/blob/46dae12296eca77738b7962b3f05f8df6b6d27ca/docs/backends.md) (checked 2026-12-22).
+- [Sandbox defaults](../../pi/config/sandbox.json) (`excludedCommands`) and
+  [setup-pi.sh](../../bin/setup-pi.sh) (`excludedCommands` merge), checked 2026-12-22.

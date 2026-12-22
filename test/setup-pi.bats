@@ -91,17 +91,17 @@ pi_calls() {
 
 @test "sandbox settings are copied next to the extensions, not linked, keeping local entries" {
     mkdir -p "${FAKE}/pi/config" "${AGENT}/extensions"
-    echo '{ "allowWrite": ["~/.npm"], "excludedCommands": ["herdr"] }' > "${FAKE}/pi/config/sandbox.json"
+    echo '{ "allowWrite": ["~/.npm"], "excludedCommands": ["~/bin/herdr-task-worktree"] }' > "${FAKE}/pi/config/sandbox.json"
     echo '{ "allowWrite": ["~/mine", "~/.npm"], "enabled": true }' > "${AGENT}/extensions/sandbox.json"
     run bash "${SETUP}"
     [ "$status" -eq 0 ]
     [ ! -L "${AGENT}/extensions/sandbox.json" ]
-    jq -e '.allowWrite == ["~/.npm", "~/mine"] and .excludedCommands == ["herdr"] and .enabled == true and (has("denyRead") | not)' \
+    jq -e '.allowWrite == ["~/.npm", "~/mine"] and .excludedCommands == ["~/bin/herdr-task-worktree"] and .enabled == true and (has("denyRead") | not)' \
         "${AGENT}/extensions/sandbox.json"
 }
 
 @test "the sandbox settings in the repository are well-formed" {
-    jq -e '(.allowWrite | type) == "array" and (.excludedCommands | index("herdr")) != null and .enabled == true' \
+    jq -e '(.allowWrite | type) == "array" and .enabled == true' \
         "${REPO}/pi/config/sandbox.json"
 }
 
