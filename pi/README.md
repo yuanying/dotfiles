@@ -65,7 +65,7 @@
   `extensions/background-bash.ts` が `bg_run` / `bg_list` / `bg_kill` ツールを足す。
   `bg_run` はすぐに戻り、コマンドが終了すると exit code と出力の末尾を会話へ
   差し込んでターンを始める (処理中なら今の処理の後)。`herdr-tasks` の coordinator が
-  `herdr agent wait` を置いて worker の完了を待つのに使う。全文のログは
+  `backend.sh wait` を置いて worker の完了を待つのに使う。全文のログは
   `$TMPDIR/pi-background-bash-*/` に残る。ジョブはセッションの終了や `/reload` で
   止まり、結果は届かない。`bg_run` の呼び出しも pi-automode の判定を通る。
 - 自作の `extensions/copy-part/` は `/copy-part` を足す。最後の応答の全文・コードブロック・
@@ -106,9 +106,12 @@
     頼み直せることをモデルに伝える。UI の無い実行では外では実行しない。
   - どちらのダイアログも、出している間は `herdr:blocked` を emit する。herdr の pi 連携がそれを受けて、
     エージェントの状態を `working` から `blocked` に変える (`herdr agent wait --until blocked` で拾える)。
-  - herdr は `excludedCommands` で使える。単独のコマンドとして呼んだときだけ (パイプや
-    `&&`、`$` を含まないとき) サンドボックスの外で実行する。ソケットを全部開けるなら
-    `allowAllUnixSockets: true`。
+  - `herdr-tasks` の `backend.sh` は Rex のソケットに接続するため、`excludedCommands` に入れている。
+    除外は単独のコマンドで、実行ファイルが書き込み可能な場所にない場合に限る。
+    `herdr` や `rex` 自体は既定では除外しない。ソケットを全部開けるなら `allowAllUnixSockets: true`。
+  - setup は除外リストを合併する。旧設定を使っていた場合は
+    `~/.pi/agent/extensions/sandbox.json` の `excludedCommands` から `herdr` と
+    旧スクリプト (`prompt-agent.sh`、`answer-agent.sh`) の項目を手動で外す。
   - 設計の経緯と限界は `docs/adr/0013`。テストは `test/pi-sandbox.bats`。
 - codemode を共通の設定で有効にしている (`settings.json` の `defaultTools: ["+codemode"]`)。
   モデルが JavaScript のスクリプトを書いてツールをまとめて呼び、結果を絞り込んでから受け取る。
@@ -314,15 +317,8 @@ OpenAI 互換 API (`https://api.orcarouter.ai/v1`) を使う。モデルの仕�
   書くたびに止まらないようにする。パターンの `*` は `/` をまたぐので、
   配下の `worktrees/` (worker のリポジトリ) も含む。protected paths
   (`.git` や `.pi` など) への書き込みは、この許可があっても分類器に回る。
-- herdr の操作。`workspace` / `tab` / `agent` / `worktree` / `notification` は
-  close を含めてすべて、`pane` は参照・レイアウト操作・`close`・`wait-output`。
-  `agent start` / `prompt` は別 agent へ作業を委譲する権限も含む。
-  `pane run` / `send-text` / `send-keys` / `input` は別の pane のシェルに任意の
-  コマンドを打ち込めるので、herdr 自体の管理 (`server` / `update` / `config` など) と
-  一緒に分類器に残す。
 - worktree ラッパー `~/bin/herdr-task-worktree` と、herdr-tasks スキルの
-  `scripts/prompt-agent.sh` / `scripts/write-task-agents.sh` / `scripts/answer-agent.sh` /
-  `scripts/backend.sh`。後ろの 2 つは herdr / Rex のソケットに接続するので、
+  `scripts/write-task-agents.sh` / `scripts/backend.sh`。この 3 つは
   サンドボックスの `excludedCommands` にも入れている。
 
 Bash のパターンは文字どおりに照合され (`~` も `$HOME` も展開されない)、ホームは
@@ -371,7 +367,7 @@ setup はパッケージ宣言を pi-automode に切り替えてインストー�
 
 再起動して `/automode status` で pi-automode が読み込まれていることを確認する。
 
-## herdr worktree
+## herdr-tasks の worktree
 
 worktree は `bin/setup-pi.sh` が `~/bin` にリンクするラッパーを使う。
 
@@ -383,7 +379,8 @@ worktree は `bin/setup-pi.sh` が `~/bin` にリンクするラッパーを使�
 
 作成先は `~/.local/state/herdr-tasks/<task>/worktrees/` 下に限定し、
 パストラバーサル・外へ向かう symlink・既存の作成先を拒否する。新規ブランチの
-作成だけを行い、tab は別途 `herdr tab create` で作る。OS サンドボックスではない。
+作成だけを行い、worker は別途 `backend.sh spawn` で Rex の新しい window に起動する。
+ラッパーは OS サンドボックスではない。
 
 ```bash
 ~/bin/herdr-task-worktree remove \
