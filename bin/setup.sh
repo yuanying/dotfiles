@@ -29,6 +29,7 @@ ln -sfn ${ROOT}/herdr-navigator-agents ~/bin/herdr-navigator-agents
 # タブ名を今いるディレクトリ名に変える。タブ名は cd に追従させていないので、
 # 合わせたいときに手で呼ぶ。
 ln -sfn ${ROOT}/herdr-tab-here ~/bin/herdr-tab-here
+ln -sfn ${ROOT}/nemesis-console ~/bin/nemesis-console
 if [[ $(hostname -s) == boucherie ]]; then
     ln -sfn "${ROOT}/devbox-llm" ~/bin/devbox-llm
 fi

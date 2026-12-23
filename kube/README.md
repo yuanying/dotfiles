@@ -33,18 +33,15 @@ See [ADR-0014](../docs/adr/0014-keep-ithaca-credentials-out-of-dotfiles.md).
 ## Open the Nemesis console
 
 The local `ithaca` context is read-only and cannot run `kubectl exec`.
-Run [nemesis-console](../bin/nemesis-console) in a terminal from the checkout
-root instead:
+[Setup](../bin/setup.sh) links [nemesis-console](../bin/nemesis-console)
+into `~/bin`. Run it in a terminal from any directory:
 
 ```sh
-bin/nemesis-console
+nemesis-console
 ```
 
 The command connects to `yuanying@ithaca.fraction.lan` over SSH and runs
 `sudo k3s kubectl` on ithaca. It does not use your local kubeconfig.
-
-To run `nemesis-console` from any directory, link it into your path once
-with `ln -s "$PWD/bin/nemesis-console" ~/bin/` from the checkout root.
 
 - `/wake` wakes Nemesis if asleep.
 - `/model` changes the model and reasoning effort for the daytime session only.
