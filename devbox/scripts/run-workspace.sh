@@ -60,6 +60,7 @@ if [[ ${DEV_BOX_TAG} == "cuda" ]]; then
 fi
 
 exec docker run \
+    --pull=never \
     -d \
     --name $WORKSPACE_NAME \
     --hostname $WORKSPACE_NAME \

@@ -14,6 +14,10 @@ $ ./start-daemon
 
 The build context is this directory, so nothing outside it goes into the image.
 
+The launchers only run local images (`--pull=never`): a missing build must not
+silently give a registry image access to home files and the Docker socket.
+To use a registry image, verify its digest independently, pull by digest and tag it locally.
+
 ## Antigravity CLI
 
 The main image includes Google's `agy` at `/usr/local/bin/agy`. Run it once to

@@ -19,6 +19,7 @@ IP6_TOKEN=::151
 MEMORY_LIMIT=100g
 
 exec docker run \
+    --pull=never \
     -d \
     --name devbox \
     --gpus all \

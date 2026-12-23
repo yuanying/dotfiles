@@ -5,6 +5,7 @@ set -e
 ROOT=$(dirname "${BASH_SOURCE}")
 
 exec docker run \
+    --pull=never \
     --rm \
     -d \
     --name devbox \

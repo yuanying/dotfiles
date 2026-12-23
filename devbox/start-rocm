@@ -13,6 +13,7 @@ HOST=anietta
 IP6_TOKEN=::153
 
 exec docker run \
+    --pull=never \
     -d \
     --name devbox \
     --hostname="${HOST}" \
