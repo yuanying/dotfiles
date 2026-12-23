@@ -2,10 +2,10 @@
 
 set -e
 
-source "$(dirname "${BASH_SOURCE[0]}")/scripts/image.sh"
-select_image amd64 "$@"
+ROOT=$(dirname "${BASH_SOURCE}")
 
-exec docker run "${pull_args[@]}" \
+exec docker run \
+    --pull=never \
     --rm \
     -d \
     --name devbox \
@@ -32,4 +32,4 @@ exec docker run "${pull_args[@]}" \
     --add-host poissonnerie:192.168.1.151 \
     --add-host uribo:192.168.1.152 \
     --add-host simone:192.168.1.153 \
-    "$image"
+    registry.fraction.jp/yuanying/devbox-amd64

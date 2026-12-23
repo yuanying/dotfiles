@@ -29,6 +29,10 @@ Base image tags are defined as `*_IMAGE` variables at the top of the `Makefile`.
 
 ## Running Containers
 
+The launchers only run local images (`--pull=never`): a missing build must not
+silently give a registry image access to home files and the Docker socket.
+To use a registry image, verify its digest independently, pull by digest and tag it locally.
+
 ```bash
 ./start-daemon          # AMD64 CPU container as daemon
 ./start-cuda            # CUDA GPU container

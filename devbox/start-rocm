@@ -2,9 +2,6 @@
 
 set -e
 
-source "$(dirname "${BASH_SOURCE[0]}")/scripts/image.sh"
-select_image rocm "$@"
-
 HOST=anietta
 
 # simone's v6net is a regied bridge that net-fraction-private makes, with IPv4
@@ -15,7 +12,8 @@ HOST=anietta
 # token is the one value chosen here; the prefix is net-fraction-private's.
 IP6_TOKEN=::153
 
-exec docker run "${pull_args[@]}" \
+exec docker run \
+    --pull=never \
     -d \
     --name devbox \
     --hostname="${HOST}" \
@@ -45,4 +43,4 @@ exec docker run "${pull_args[@]}" \
     --add-host poissonnerie:192.168.1.151 \
     --add-host uribo:192.168.1.152 \
     --add-host simone:192.168.1.153 \
-    "$image"
+    registry.fraction.jp/yuanying/devbox-rocm

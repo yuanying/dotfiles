@@ -9,7 +9,7 @@
 # - .ssh/
 # - dotfiles/
 #
-# Usage: ./run-workspace.sh <ipv6-segment> [--local]
+# Usage: ./run-workspace.sh <ipv6-segment>
 
 set -e
 
@@ -46,21 +46,21 @@ for FILE in "${COPY_IF_NOT_EXIST[@]}"; do
     fi
 done
 
+ROOT=$(dirname "${BASH_SOURCE}")
+
 if docker ps -a --format '{{.Names}}' | grep -Eq "^${WORKSPACE_NAME}\$"; then
     echo "Container $WORKSPACE_NAME already exists. Starting it if not running..."
     docker start $WORKSPACE_NAME
     exit 0
 fi
 
-source "$(dirname "${BASH_SOURCE[0]}")/image.sh"
-select_image "$DEV_BOX_TAG" "${@:2}"
-
 ENV_FLAG=""
 if [[ ${DEV_BOX_TAG} == "cuda" ]]; then
     ENV_FLAG="--gpus all"
 fi
 
-exec docker run "${pull_args[@]}" \
+exec docker run \
+    --pull=never \
     -d \
     --name $WORKSPACE_NAME \
     --hostname $WORKSPACE_NAME \
@@ -90,4 +90,4 @@ exec docker run "${pull_args[@]}" \
     --add-host poissonnerie:192.168.1.151 \
     --add-host uribo:192.168.1.152 \
     --add-host simone:192.168.1.153 \
-    "$image"
+    registry.fraction.jp/yuanying/devbox-${DEV_BOX_TAG}

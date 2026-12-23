@@ -2,9 +2,6 @@
 
 set -e
 
-source "$(dirname "${BASH_SOURCE[0]}")/scripts/image.sh"
-select_image cuda "$@"
-
 HOST=boucherie
 
 # poissonnerie's v6net is a regied bridge that net-fraction-private makes, with
@@ -21,7 +18,8 @@ IP6_TOKEN=::151
 # it and the host and the other containers keep about 25 GiB.
 MEMORY_LIMIT=100g
 
-exec docker run "${pull_args[@]}" \
+exec docker run \
+    --pull=never \
     -d \
     --name devbox \
     --gpus all \
@@ -57,4 +55,4 @@ exec docker run "${pull_args[@]}" \
     --add-host poissonnerie:192.168.1.151 \
     --add-host uribo:192.168.1.152 \
     --add-host simone:192.168.1.153 \
-    "$image"
+    registry.fraction.jp/yuanying/devbox-cuda:latest

@@ -9,37 +9,14 @@ what `bin/mac/setup-packages.sh` installs on a Mac.
 ```
 $ git clone https://github.com/yuanying/dotfiles && cd dotfiles/devbox
 $ make image        # CPU; `make cuda` and `make rocm` for the GPU variants
-$ ./start-daemon --local
+$ ./start-daemon
 ```
 
 The build context is this directory, so nothing outside it goes into the image.
 
-## Choosing a devbox image
-
-`make image`, `make cuda` and `make rocm` build locally; they do not push.
-Right after building, use `./start-daemon --local`, `./start-cuda --local`
-or `./start-rocm --local` to run the separate `devbox-local` tag without
-pulling. For a new workspace use `./scripts/run-workspace.sh 10 --local`
-(`DEV_BOX_TAG` selects the variant, default `rocm`).
-
-Without `--local`, new containers require a reviewed manifest digest in
-`digests/{amd64,cuda,rocm}`. They get the Docker socket and home files, so
-moving a registry tag must not change what runs. Missing pins stop startup.
-
-To set or refresh a pin after publishing, run the first command from here
-with registry access. It records the top-level digest of `:latest` via
-Buildx. **Before starting or committing**, compare its output with the
-second command on a trusted host that already runs the intended image:
-
-```sh
-./scripts/update-digest.sh cuda  # or rocm / amd64
-docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$(docker inspect --format '{{.Image}}' devbox)"
-```
-
-Require an exact `repository@sha256:…` match. If there is none (e.g. a
-local build), verify against the trusted push output instead, or discard
-the change. Do not trust the registry alone. Commit the verified pin;
-these plain digest files are outside Renovate's update rules.
+The launchers only run local images (`--pull=never`): a missing build must not
+silently give a registry image access to home files and the Docker socket.
+To use a registry image, verify its digest independently, pull by digest and tag it locally.
 
 ## Antigravity CLI
 
