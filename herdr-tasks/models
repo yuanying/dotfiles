@@ -1,0 +1,4 @@
+model.coordinator: claude-bridge/claude-opus-5-6
+model.supervisor: claude-bridge/claude-opus-5-6
+model.design: claude-bridge/claude-opus-5-6
+model.review-of-astra: claude-bridge/claude-opus-5-6

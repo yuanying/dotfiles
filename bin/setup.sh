@@ -33,6 +33,12 @@ if [[ $(hostname -s) == boucherie ]]; then
     ln -sfn "${ROOT}/devbox-llm" ~/bin/devbox-llm
 fi
 
+# herdr-tasks スキルの役割ごとのモデルの上書き。スキルの既定より優先され、
+# タスクの TASK.md の実行環境欄に書いたモデルがさらに優先される。
+# スキルはこのファイルを読むだけなので symlink でよい。
+mkdir -p ~/.config/herdr-tasks
+ln -sfn ${ROOT}/../herdr-tasks/models ~/.config/herdr-tasks/models
+
 # herdr プラグインの設定。置き場所は herdr が決めるので config-dir に聞く
 # (README に「他の場所のファイルは無視される」と明記されている)。
 # プラグインは設定を読むだけで書き戻さないので、hunk 本体のような merge では
