@@ -3,7 +3,9 @@
 // fetch は偽物に差し替え、ツールがどの API をどう呼ぶかと、出力スキーマを確かめる。
 
 import assert from "node:assert/strict";
+import { unlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
@@ -109,6 +111,47 @@ test("the instructions and descriptions say every VM is visible and only owners 
 	for (const name of ["vm_get", "vm_snapshots"]) {
 		assert.doesNotMatch(tools.get(name).description, /your/, name);
 	}
+});
+
+test("every vm tool accepts either host or no host, but not an arbitrary destination", () => {
+	for (const { name, parameters } of tools.values()) {
+		const args = Object.fromEntries((parameters.required ?? []).map((key: string) => [key, "example"]));
+		check(parameters, args);
+		check(parameters, { ...args, host: "poissonnerie" });
+		check(parameters, { ...args, host: "simone" });
+		assert.ok(!Value.Check(parameters, { ...args, host: "other" }), name);
+	}
+});
+
+test("an unknown host never falls back to the default VM host", async () => {
+	await assert.rejects(run("vm_delete", { host: "other", name: VM.name }, 204), { code: "invalid_argument" });
+});
+
+test("without a simone token, only simone fails and directs the user to anietta", async () => {
+	await assert.rejects(run("vm_list", { host: "simone" }, 200, { vms: [] }), /pi-simone.*anietta/);
+	const { requests } = await run("vm_list", {}, 200, { vms: [] });
+	assert.equal(requests[0].url, `${API}/vms`);
+	assert.equal(requests[0].authorization, "Bearer secret");
+});
+
+test("with both tokens installed", async (t) => {
+	assert.equal(homedir(), join(dir, "../home"));
+	const path = join(homedir(), ".config/vmapi/tokens/pi-simone");
+	writeFileSync(path, "second", { mode: 0o600, flag: "wx" });
+	t.after(() => unlinkSync(path));
+
+	await t.test("vm_create uses the selected host's token and keeps host out of the API body", async () => {
+		const body = { name: VM.name, image: VM.image };
+		const simone = await run("vm_create", { host: "simone", ...body }, 201, VM);
+		assert.deepEqual(simone.requests, [{ url: "https://vm.oeilvert.dev/api/v1/vms", method: "POST", body, authorization: "Bearer second" }]);
+		const poissonnerie = await run("vm_create", { host: "poissonnerie", ...body }, 201, VM);
+		assert.deepEqual(poissonnerie.requests, [{ url: `${API}/vms`, method: "POST", body, authorization: "Bearer secret" }]);
+	});
+
+	await t.test("a 401 points to the devbox that issued the selected token", async () => {
+		await assert.rejects(run("vm_whoami", { host: "simone" }, 401), /anietta/);
+		await assert.rejects(run("vm_whoami", {}, 401), /boucherie/);
+	});
 });
 
 test("vm_whoami and vm_images read the caller and the images", async () => {

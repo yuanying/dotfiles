@@ -131,16 +131,11 @@
   namespace `vuln_tracker`)。返り値は `GET /api/findings` の JSON そのもので (形は vuln-tracker の ADR)、
   スクリプトの中で絞り込める。起動直後でスキャンが揃っていないと API は 503 を返すので、少し待って呼び直す。
   token の扱いは release-lag と同じ。テストは `test/pi-vuln-tracker.bats`。
-- 自作の `extensions/vmapi/` は、`https://vm.poissonnerie.dev` (yuanying/vmapi) で boucherie の VM を
-  作る・一覧する・起動する・止める・消す、スナップショットを取る・一覧する・消す・戻すツールを足す
-  (`vm_create`・`vm_list`・`vm_snapshot_create` など、API の操作と 1 対 1)。codemode のスクリプトから
-  だけ呼べる (`exposure: "codemode"`、namespace `vm`)。返り値は API の JSON そのもので (形は vmapi の
-  `api/openapi.yaml`)、API のエラーは `code` と `status` を持つ例外になる。作成は同期で IP を返すが、
-  使えるようになったかは ssh などで確かめる、といった呼ぶ側の注意は namespace の instructions に書いてある。
-  ツールの粒度と instructions は、Penelope の宣言したツールへそのまま写す前提で決めている。
-  devbox proxy の Bearer token で通り、その名前 (`pi`) が VM の持ち主になる。token は
-  `~/.config/vmapi/tokens/pi` から読み、0600 でなければ使わない。401 は token の期限切れなので、
-  boucherie で `devbox-proxy token --service vm --user pi` を実行して発行し直す。テストは `test/pi-vmapi.bats`。
+- 自作の `extensions/vmapi/` は poissonnerie と simone で VM とスナップショットを操作する
+  `vm_create`・`vm_list`・`vm_snapshot_create` などを足す。codemode のスクリプトからだけ呼べる
+  (`exposure: "codemode"`、namespace `vm`)。返り値は vmapi の JSON そのもので、API のエラーは
+  `code` と `status` を持つ例外になる。[ホストの選び方と token の設定](#vmapi) を参照。
+  テストは `test/pi-vmapi.bats`。
 - 自作の `extensions/imagegen/` は `pi_imagegen` を足す。Claude など会話モデルを
   変えずに、画像生成だけ Pi の ChatGPT 認証 (`openai-codex`) で実行する。
   新規生成・参照画像付き編集・透過指定に対応し、PNG を作業ディレクトリの
@@ -169,6 +164,43 @@
 - `extensions/` を丸ごと symlink にしないのは、`herdr integration install pi` と
   `moshi-hook install` が同じディレクトリに自分のファイルを置くため。
 - `auth.json` とセッションはホストごとのまま。ログインは各ホストで `/login` を 1 回。
+
+## vmapi
+
+すべての `vm_*` ツールで `host` を指定できる。省略時は `poissonnerie`。
+`tools.vm_list({})` と `tools.vm_list({ host: "simone" })` は別々の一覧を返す。
+ホストをまたいで VM 名の重複を検査しない。作成後の操作でも同じ `host` を指定する。
+作成時に IP が返ってもゲストが起動し終わるとは限らないので、SSH などで確かめる。
+
+大きい VM は simone を使う。1 利用者の合計でメモリ 48 GiB・ディスク 400 GiB・24 vCPU が目安。
+超えるときは本人に確認する。使い終わった VM は削除する。
+
+| `host` | API | token を発行する devbox | pi が読むファイル |
+|---|---|---|---|
+| `poissonnerie` | `https://vm.poissonnerie.dev` | boucherie | `~/.config/vmapi/tokens/pi` |
+| `simone` | `https://vm.oeilvert.dev` | anietta | `~/.config/vmapi/tokens/pi-simone` |
+
+各 devbox で `devbox-proxy token --service vm --user pi` を使って発行する。VM の持ち主は `pi` になる。
+署名鍵が異なるので token は共有しない。simone を使わなければ `pi-simone` は不要。
+401 が返ったら、該当する devbox で発行し直す。
+
+simone 用は、anietta に SSH できる pi の端末で次を実行する。値を画面に出さず、発行が成功したら
+0600 のファイルで置き換える。
+
+```bash
+(
+  set -e
+  umask 077
+  dir="$HOME/.config/vmapi/tokens"
+  mkdir -p "$dir"
+  tmp=$(mktemp "$dir/pi-simone.XXXXXX")
+  trap 'rm -f "$tmp"' EXIT
+  ssh -T anietta '~/dotfiles/devbox/proxy/bin/devbox-proxy token --service vm --user pi' > "$tmp"
+  test -s "$tmp"
+  chmod 0600 "$tmp"
+  mv "$tmp" "$dir/pi-simone"
+)
+```
 
 ## qwen38
 

@@ -1,16 +1,18 @@
 // vmapi (https://github.com/yuanying/vmapi) の JSON の API を呼ぶ。契約は vmapi の api/openapi.yaml。
-// vm.poissonnerie.dev は devbox proxy の内側にあり、`devbox-proxy token --service vm --user pi`
-// で発行した token を Bearer で付けて通る。proxy はその名前を VM の持ち主として vmapi に渡す。
-// token はファイルから読み、出力やエラーには載せない。
 
 import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-export const BASE_URL = "https://vm.poissonnerie.dev";
-export const TOKEN_FILE = join(homedir(), ".config/vmapi/tokens/pi");
+const SERVERS = new Map([
+	["poissonnerie", { baseUrl: "https://vm.poissonnerie.dev", tokenFile: "pi", devbox: "boucherie" }],
+	["simone", { baseUrl: "https://vm.oeilvert.dev", tokenFile: "pi-simone", devbox: "anietta" }],
+]);
+export const HOSTS = [...SERVERS.keys()];
 
-const ISSUE = "Ask the user to issue a new one with `devbox-proxy token --service vm --user pi` on boucherie.";
+function issueToken(devbox: string) {
+	return `Ask the user to issue a new token with \`devbox-proxy token --service vm --user pi\` on ${devbox}.`;
+}
 
 /** VM・スナップショット・イメージの名前 (api/openapi.yaml の Name)。パスに入れる前にこれで確かめる。 */
 export const NAME_PATTERN = "^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$";
@@ -35,18 +37,18 @@ export class VmapiError extends Error {
 }
 
 /** token を読む。他人に読めるファイルは使わない (fraction-agents の agent.mjs と同じ)。 */
-export function readToken(path = TOKEN_FILE): string {
+export function readToken(path: string, devbox: string): string {
 	let mode: number;
 	try {
 		mode = statSync(path).mode;
 	} catch (error) {
-		throw new Error(`cannot read the token file ${path}: ${(error as NodeJS.ErrnoException).code ?? error}. ${ISSUE}`);
+		throw new Error(`cannot read the token file ${path}: ${(error as NodeJS.ErrnoException).code ?? error}. ${issueToken(devbox)}`);
 	}
 	if ((mode & 0o077) !== 0) {
 		throw new Error(`the token file ${path} can be read by others. Ask the user to make it private with chmod 0600.`);
 	}
 	const token = readFileSync(path, "utf8").trim();
-	if (token === "") throw new Error(`the token file ${path} is empty`);
+	if (token === "") throw new Error(`the token file ${path} is empty. ${issueToken(devbox)}`);
 	return token;
 }
 
@@ -59,12 +61,11 @@ export async function call(
 	method: "GET" | "POST" | "DELETE",
 	segments: string[],
 	options: {
-		token: string;
+		host?: string;
 		body?: unknown;
 		query?: Record<string, string | undefined>;
 		signal?: AbortSignal;
 		fetch?: Fetch;
-		baseUrl?: string;
 	},
 ): Promise<unknown> {
 	for (const segment of segments) {
@@ -76,11 +77,15 @@ export async function call(
 			);
 		}
 	}
-	const url = new URL(`${options.baseUrl ?? BASE_URL}/api/v1/${segments.join("/")}`);
+	const { host = "poissonnerie" } = options;
+	const server = SERVERS.get(host);
+	if (!server) throw new VmapiError(`host must be one of ${HOSTS.join(", ")}`, undefined, "invalid_argument");
+	const token = readToken(join(homedir(), ".config/vmapi/tokens", server.tokenFile), server.devbox);
+	const url = new URL(`${server.baseUrl}/api/v1/${segments.join("/")}`);
 	for (const [key, value] of Object.entries(options.query ?? {})) {
 		if (value !== undefined) url.searchParams.set(key, value);
 	}
-	const headers: Record<string, string> = { Authorization: `Bearer ${options.token}`, Accept: "application/json" };
+	const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Accept: "application/json" };
 	if (options.body !== undefined) headers["Content-Type"] = "application/json";
 	const response = await (options.fetch ?? fetch)(url.toString(), {
 		method,
@@ -94,7 +99,7 @@ export async function call(
 	if (response.status >= 200 && response.status < 300) return await response.json();
 
 	if (response.status === 401) {
-		throw new VmapiError(`vmapi refused the token (401): it has probably expired. ${ISSUE}`, 401, "unauthenticated");
+		throw new VmapiError(`vmapi refused the token (401): it has probably expired. ${issueToken(server.devbox)}`, 401, "unauthenticated");
 	}
 	let error: { code?: unknown; message?: unknown } | undefined;
 	try {

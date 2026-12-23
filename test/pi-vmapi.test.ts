@@ -1,11 +1,19 @@
 // pi/extensions/vmapi/client.ts の単体テスト。test/pi-vmapi.bats から node --test で走らせる。
 
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
-import { BASE_URL, call, type Fetch, readToken, TOKEN_FILE, VmapiError } from "../pi/extensions/vmapi/client.ts";
+import { after, test } from "node:test";
+import { call, type Fetch, readToken, VmapiError } from "../pi/extensions/vmapi/client.ts";
+
+const BASE_URL = "https://vm.poissonnerie.dev";
+const home = mkdtempSync(join(tmpdir(), "pi-vmapi-home-"));
+after(() => rmSync(home, { recursive: true }));
+process.env.HOME = home;
+const tokens = join(home, ".config/vmapi/tokens");
+mkdirSync(tokens, { recursive: true });
+writeFileSync(join(tokens, "pi"), "secret\n", { mode: 0o600 });
 
 // vmapi の api/openapi.yaml の VM の例。
 const VM = {
@@ -21,7 +29,7 @@ const VM = {
 };
 
 function tokenFile(content: string, mode: number): string {
-	const path = join(mkdtempSync(join(tmpdir(), "pi-vmapi-test-")), "token");
+	const path = join(home, "test-token");
 	writeFileSync(path, content);
 	chmodSync(path, mode);
 	return path;
@@ -40,17 +48,12 @@ function errorBody(code: string, message: string) {
 	return { error: { code, message } };
 }
 
-test("the API lives at vm.poissonnerie.dev and the token at ~/.config/vmapi/tokens/pi", () => {
-	assert.equal(BASE_URL, "https://vm.poissonnerie.dev");
-	assert.equal(TOKEN_FILE, join(homedir(), ".config/vmapi/tokens/pi"));
-});
-
 test("readToken reads a private token file and trims it", () => {
-	assert.equal(readToken(tokenFile("secret\n", 0o600)), "secret");
+	assert.equal(readToken(tokenFile("secret\n", 0o600), "boucherie"), "secret");
 });
 
 test("readToken refuses a token file others can read, without showing the token", () => {
-	assert.throws(() => readToken(tokenFile("secret", 0o644)), (error: Error) => {
+	assert.throws(() => readToken(tokenFile("secret", 0o644), "boucherie"), (error: Error) => {
 		assert.match(error.message, /chmod 0600/);
 		assert.doesNotMatch(error.message, /secret/);
 		return true;
@@ -58,9 +61,9 @@ test("readToken refuses a token file others can read, without showing the token"
 });
 
 test("readToken refuses an empty or missing token file, and says how to issue one", () => {
-	assert.throws(() => readToken(tokenFile("\n", 0o600)), /is empty/);
-	assert.throws(() => readToken("/nonexistent/token"), (error: Error) => {
-		assert.match(error.message, /ENOENT/);
+	assert.throws(() => readToken(tokenFile("\n", 0o600), "boucherie"), /is empty/);
+	assert.throws(() => readToken("/nonexistent/token", "boucherie"), (error: Error) => {
+		assert.match(error.message, /ENOENT.*boucherie/);
 		assert.match(error.message, /devbox-proxy token --service vm --user pi/);
 		return true;
 	});
@@ -68,10 +71,10 @@ test("readToken refuses an empty or missing token file, and says how to issue on
 
 test("call GETs with the token as Bearer, refuses redirects and returns the JSON as it is", async () => {
 	const { fetch, requests } = fake(200, { vms: [{ ...VM, extra: 1 }], next: null });
-	const got = await call("GET", ["vms"], { token: "secret", fetch, baseUrl: "https://example.test" });
+	const got = await call("GET", ["vms"], { fetch });
 	assert.deepEqual(got, { vms: [{ ...VM, extra: 1 }], next: null });
 	assert.equal(requests.length, 1);
-	assert.equal(requests[0].url, "https://example.test/api/v1/vms");
+	assert.equal(requests[0].url, `${BASE_URL}/api/v1/vms`);
 	assert.equal(requests[0].init.method, "GET");
 	assert.equal(requests[0].init.redirect, "manual");
 	assert.equal(requests[0].init.body, undefined);
@@ -83,15 +86,15 @@ test("call GETs with the token as Bearer, refuses redirects and returns the JSON
 
 test("call puts the query in the URL, leaving out unset values", async () => {
 	const { fetch, requests } = fake(200, { vms: [] });
-	await call("GET", ["vms"], { token: "t", fetch, query: { owner: "penelope" } });
+	await call("GET", ["vms"], { fetch, query: { owner: "penelope" } });
 	assert.equal(requests[0].url, `${BASE_URL}/api/v1/vms?owner=penelope`);
-	await call("GET", ["vms"], { token: "t", fetch, query: { owner: undefined } });
+	await call("GET", ["vms"], { fetch, query: { owner: undefined } });
 	assert.equal(requests[1].url, `${BASE_URL}/api/v1/vms`);
 });
 
 test("call POSTs a JSON body and joins the path segments", async () => {
 	const { fetch, requests } = fake(201);
-	await call("POST", ["vms", "k8s-test-cp1", "snapshots"], { token: "t", fetch, body: { name: "before-upgrade" } });
+	await call("POST", ["vms", "k8s-test-cp1", "snapshots"], { fetch, body: { name: "before-upgrade" } });
 	assert.equal(requests[0].url, `${BASE_URL}/api/v1/vms/k8s-test-cp1/snapshots`);
 	assert.equal(requests[0].init.method, "POST");
 	assert.equal(requests[0].init.body, '{"name":"before-upgrade"}');
@@ -99,13 +102,13 @@ test("call POSTs a JSON body and joins the path segments", async () => {
 });
 
 test("call returns null on 204", async () => {
-	assert.equal(await call("DELETE", ["vms", "k8s-test-cp1"], { token: "t", fetch: fake(204).fetch }), null);
+	assert.equal(await call("DELETE", ["vms", "k8s-test-cp1"], { fetch: fake(204).fetch }), null);
 });
 
 test("call refuses names that are not DNS labels before sending anything", async () => {
 	for (const name of ["..", ".", "a/b", "A", "x?y", "", "-a"]) {
 		const { fetch, requests } = fake(200);
-		await assert.rejects(call("GET", ["vms", name], { token: "t", fetch }), (error: Error) => {
+		await assert.rejects(call("GET", ["vms", name], { fetch }), (error: Error) => {
 			assert.ok(error instanceof VmapiError);
 			assert.equal((error as VmapiError).code, "invalid_argument");
 			return true;
@@ -124,7 +127,7 @@ test("call throws the API's error code and message, with the status, without sho
 		[500, "internal", "boom"],
 	] as const) {
 		await assert.rejects(
-			call("GET", ["vms", "k8s-test-cp1"], { token: "secret", fetch: fake(status, errorBody(code, message)).fetch }),
+			call("GET", ["vms", "k8s-test-cp1"], { fetch: fake(status, errorBody(code, message)).fetch }),
 			(error: Error) => {
 				assert.ok(error instanceof VmapiError);
 				assert.equal((error as VmapiError).status, status);
@@ -141,14 +144,14 @@ test("call throws the API's error code and message, with the status, without sho
 
 test("call keeps codes it does not know", async () => {
 	await assert.rejects(
-		call("GET", ["vms"], { token: "t", fetch: fake(429, errorBody("rate_limited", "slow down")).fetch }),
+		call("GET", ["vms"], { fetch: fake(429, errorBody("rate_limited", "slow down")).fetch }),
 		(error: VmapiError) => error.code === "rate_limited" && error.status === 429,
 	);
 });
 
 test("call says the token has expired on 401 and how to issue a new one, whatever the body", async () => {
 	for (const body of [errorBody("unauthenticated", "no user"), "Unauthorized"]) {
-		await assert.rejects(call("GET", ["whoami"], { token: "secret", fetch: fake(401, body).fetch }), (error: Error) => {
+		await assert.rejects(call("GET", ["whoami"], { fetch: fake(401, body).fetch }), (error: Error) => {
 			assert.equal((error as VmapiError).code, "unauthenticated");
 			assert.match(error.message, /expired/);
 			assert.match(error.message, /devbox-proxy token --service vm --user pi/);
@@ -160,7 +163,7 @@ test("call says the token has expired on 401 and how to issue a new one, whateve
 
 test("call throws on redirects and bodies that are not the error shape, with the status", async () => {
 	for (const status of [302, 502]) {
-		await assert.rejects(call("GET", ["vms"], { token: "secret", fetch: fake(status, "<html>").fetch }), (error: Error) => {
+		await assert.rejects(call("GET", ["vms"], { fetch: fake(status, "<html>").fetch }), (error: Error) => {
 			assert.ok(error instanceof VmapiError);
 			assert.equal((error as VmapiError).status, status);
 			assert.equal((error as VmapiError).code, undefined);
