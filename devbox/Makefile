@@ -13,18 +13,18 @@ image:
 		docker build \
 			--build-arg BASE_IMAGE=$(UBUNTU_IMAGE) \
 			--target user_base -t $(IMAGE)-amd64:user_base \
-			--target main -t $(IMAGE)-amd64 .
+			--target main -t $(IMAGE)-amd64 -t devbox-local:amd64 .
 
 .PHONY: rocm
 rocm:
 		docker build \
 			--build-arg BASE_IMAGE=$(ROCM_IMAGE) \
 			--target user_base -t $(IMAGE)-rocm:user_base \
-			--target main -t $(IMAGE)-rocm .
+			--target main -t $(IMAGE)-rocm -t devbox-local:rocm .
 
 .PHONY: cuda
 cuda:
 		docker build \
 			--build-arg BASE_IMAGE=$(CUDA_IMAGE) \
 			--target user_base -t $(IMAGE)-cuda:user_base \
-			--target main -t $(IMAGE)-cuda .
+			--target main -t $(IMAGE)-cuda -t devbox-local:cuda .

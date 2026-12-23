@@ -15,10 +15,23 @@ bats_require_minimum_version 1.5.0
 load helpers
 
 setup() {
+    SOURCE_REPO="$REPO"
+    REPO="${BATS_TEST_TMPDIR}"
+    mkdir -p "$REPO/devbox/scripts" "$REPO/devbox/digests"
+    cp "$SOURCE_REPO"/devbox/start-* "$REPO/devbox/"
+    cp "$SOURCE_REPO"/devbox/scripts/*.sh "$REPO/devbox/scripts/"
+    digest="sha256:$(printf '%064d' 1)"
+    for variant in cuda rocm amd64; do
+        echo "$digest" > "$REPO/devbox/digests/$variant"
+    done
     STUB_DIR="${BATS_TEST_TMPDIR}/stub"
     mkdir -p "${STUB_DIR}/bin"
     cat > "${STUB_DIR}/bin/docker" <<'EOF'
 #!/bin/bash
+if [[ $1 == buildx ]]; then
+    echo "Digest: $STUB_DIGEST"
+    exit 0
+fi
 printf '%s\n' "$@" > "${STUB_DIR}/docker.args"
 EOF
     chmod +x "${STUB_DIR}/bin/docker"
@@ -58,7 +71,43 @@ network_args() {
     arg "--gpus"
     arg "all"
     arg "type=bind,source=/mnt,target=/mnt,bind-propagation=slave"
-    arg "registry.fraction.jp/yuanying/devbox-cuda:latest"
+}
+
+@test "launchers use the pinned registry manifest, not latest" {
+    for pair in cuda:cuda rocm:rocm daemon:amd64; do
+        "$REPO/devbox/start-${pair%:*}"
+        arg "registry.fraction.jp/yuanying/devbox-${pair#*:}@$digest"
+    done
+}
+
+@test "workspace uses the selected variant's pin for a new container" {
+    export HOME="$BATS_TEST_TMPDIR/home" DEV_BOX_TAG=cuda
+    mkdir -p "$HOME/workspaces/$(hostname)-10"/{.asdf,.tool-versions}
+    "$REPO/devbox/scripts/run-workspace.sh" 10
+    arg "registry.fraction.jp/yuanying/devbox-cuda@$digest"
+}
+
+@test "an invalid pin stops startup before docker run" {
+    echo latest > "$REPO/devbox/digests/cuda"
+    run "$REPO/devbox/start-cuda"
+    [ "$status" -ne 0 ]
+    [ ! -e "$STUB_DIR/docker.args" ]
+}
+
+@test "local builds never fall back to pulling a tag" {
+    rm "$REPO/devbox/digests/amd64"
+    "$REPO/devbox/start-daemon" --local
+    arg --pull=never
+    arg devbox-local:amd64
+}
+
+@test "refresh selects the new manifest and preserves it on invalid registry output" {
+    export STUB_DIGEST="sha256:$(printf '%064d' 2)"
+    "$REPO/devbox/scripts/update-digest.sh" rocm
+    run env STUB_DIGEST=bad "$REPO/devbox/scripts/update-digest.sh" rocm
+    [ "$status" -ne 0 ]
+    "$REPO/devbox/start-rocm"
+    arg "registry.fraction.jp/yuanying/devbox-rocm@$STUB_DIGEST"
 }
 
 @test "start-cuda does not read devbox/network" {
@@ -86,5 +135,5 @@ network_args() {
 }
 
 @test "no docker network is defined in this repository any more" {
-    [ ! -e "${REPO}/devbox/network" ]
+    [ ! -e "${SOURCE_REPO}/devbox/network" ]
 }
