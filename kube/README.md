@@ -29,3 +29,23 @@ This checkout is public. To edit personal credentials, use
 `kubectl --kubeconfig="$HOME/.kube/config" config …`. Without that flag,
 kubectl edits existing entries in the file that defines them.
 See [ADR-0014](../docs/adr/0014-keep-ithaca-credentials-out-of-dotfiles.md).
+
+## Open the Nemesis console
+
+The local `ithaca` context is read-only and cannot run `kubectl exec`.
+Run [nemesis-console](../bin/nemesis-console) in a terminal from the checkout
+root instead:
+
+```sh
+bin/nemesis-console
+```
+
+The command connects to `yuanying@ithaca.fraction.lan` over SSH and runs
+`sudo k3s kubectl` on ithaca. It does not use your local kubeconfig.
+
+To run `nemesis-console` from any directory, link it into your path once
+with `ln -s "$PWD/bin/nemesis-console" ~/bin/` from the checkout root.
+
+- `/wake` wakes Nemesis if asleep.
+- `/model` changes the model and reasoning effort for the daytime session only.
+- `/quit` closes the console.

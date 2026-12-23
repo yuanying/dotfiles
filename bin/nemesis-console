@@ -1,0 +1,10 @@
+#!/bin/sh
+
+if [ ! -t 0 ] || [ ! -t 1 ]; then
+    echo 'nemesis-console: standard input and output must both be terminals' >&2
+    exit 2
+fi
+
+exec ssh -t yuanying@ithaca.fraction.lan \
+    sudo k3s kubectl --context=default -n natsumi exec -it penelope-nemesis-0 \
+    -c backend -- penelope-console

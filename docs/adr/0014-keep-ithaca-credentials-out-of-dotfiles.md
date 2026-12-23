@@ -47,3 +47,12 @@ None.
 - `kubectl config --help`, loading order and write destination, checked 2026-12-22.
 - `k3s kubectl create token --help`, requested and granted duration, checked on ithaca 2026-12-22.
 - [Read the ithaca k3s cluster](../../kube/README.md) and [credential helper](../../bin/ithaca-credential), checked 2026-12-22.
+- [Penelope console startup](https://github.com/yuanying/penelope/blob/v0.51.0/docs/console.md#起動) and [nemesis-console](../../bin/nemesis-console), checked 2026-12-23.
+
+## Amendment: Nemesis console access
+
+- Date: 2026-12-23
+
+Opening the Nemesis console requires `pods/exec`. Keep the local token
+read-only. Run the privileged command on ithaca over SSH with the operator's
+sudo access. If SSH or sudo fails, stop rather than try local credentials.
