@@ -54,10 +54,11 @@ with `chat_template_kwargs.enable_thinking: false` or `reasoning_effort:
 "none"`. Pictures go through the CPU reader.
 
 **The CPU is capped.** It was measured, and runs, with every CPU's maximum
-frequency lowered to 3 GHz (a sysfs write, not persisted: a reboot lifts it,
-and `restart: always` then starts Strata uncapped). With a partial expert
-cache and no cap its CPU pool drove the CPU to 98 °C within minutes. The cap
-and its snapshot are kept outside this repository; restoring it is
+frequency lowered to 3 GHz through sysfs. A reboot clears the cap. If
+`llama-server` was running, Docker starts Strata again without the cap.
+With a partial expert cache and no cap its CPU pool drove the CPU to
+98 °C within minutes. The cap and its snapshot live outside this repository.
+To restore the previous settings, run
 `evox2-cpu-limit.py restore --snapshot <snapshot> --confirm-host-change`.
 
 It is not llama.cpp's server. `/health` answers `ok` before the model is up;
@@ -133,13 +134,15 @@ socket, or on the host itself. The compose file is found by host name:
 docker compose -f ~/dotfiles/devbox/apps/compose.$(hostname -s).yaml up -d --build
 ```
 
-That skips the two profiled LLMs on boucherie. On anietta it starts
-`llama-server`, not [vmapi](#vmapi). Use the vmapi instructions below
-when simone is dedicated to VMs. For the selected services, `up` builds
-the images and applies changes to the Dockerfiles and Compose file. The project
-name is fixed in the file, so it does not matter which checkout the command is
-run from: a worktree used to try a change and `~/dotfiles` manage the same
-containers. The checkout is read only while building; nothing a container runs
+That skips the two profiled LLMs on boucherie. On anietta, `up -d` without
+a service name starts `llama-server` even after a manual stop. To run only
+[vmapi](#start-or-upgrade-vmapi) on simone, name that service explicitly.
+
+For the selected services, `up` builds the images and applies changes to
+the Dockerfiles and Compose file. The project name is fixed in the file, so
+it does not matter which checkout the command is run from: a worktree used
+to try a change and `~/dotfiles` manage the same containers.
+The checkout is read only while building; nothing a container runs
 comes from it afterwards.
 
 The builds run on the default bridge, with nothing special in the compose
@@ -155,9 +158,17 @@ which reached nothing outside, and the builds here carried `network: host`.
 | restart one | `docker restart sd-viewer` |
 | stop and remove unprofiled containers | `docker compose -f … down` |
 
-`restart: always` brings every container back after it exits, after a Docker
-restart and after a reboot except for [kindle-win](#kindle-win) and the
-[LLMs](#switching-llms). Only `down` (or `docker stop`) keeps one down.
+Most apps, including vmapi, use `restart: always`. Docker brings them back
+after a reboot even if you stopped them. [kindle-win](#kindle-win),
+[boucherie's LLMs](#switching-llms) and anietta's `llama-server` use
+`restart: unless-stopped` instead.
+
+Run `docker stop llama-server` to free memory for VMs. The server stays
+stopped across reboots of simone. Run `docker start llama-server` when
+you need it again. Compose does not manage `qwen38-proxy`. On simone,
+we already ran `docker update --restart=unless-stopped qwen38-proxy`.
+If the proxy is stopped, run `docker start qwen38-proxy` too.
+
 The sd-webui "Restart" button exits the process, and the container restart
 policy is what starts it again.
 
