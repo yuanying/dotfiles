@@ -4,9 +4,7 @@
 #
 # The project name is the one boucherie's file uses: each host has its own
 # Docker, so the two never meet, and the commands in README.md are the same on
-# both. Nothing below points into the checkout at run time: the entrypoint is
-# baked into the image, and the only mount is $HOME, at the same path the
-# devbox sees it.
+# both. Nothing below points into the checkout at run time.
 
 name: devbox-apps
 
@@ -108,6 +106,38 @@ services:
       - "262144"
       - --kv
       - int8
+
+  vmapi:
+    container_name: vmapi
+    image: ghcr.io/yuanying/vmapi:v0.2.0
+    profiles: [vmapi]
+    restart: always
+    init: true
+    user: "501:50"
+    group_add:
+      - "${VMAPI_LIBVIRT_GID:-set-VMAPI_LIBVIRT_GID}"
+    volumes:
+      - type: bind
+        source: /var/run/libvirt
+        target: /var/run/libvirt
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /mnt/data/vmapi
+        target: /mnt/data/vmapi
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /home/yuanying/.config/vmapi
+        target: /home/yuanying/.config/vmapi
+        read_only: true
+        bind:
+          create_host_path: false
+    command:
+      - --config
+      - /home/yuanying/.config/vmapi/config.yaml
+    networks:
+      v6net: {}
 
 networks:
   # Created on simone's regied bridge by net-fraction-private, not by compose:

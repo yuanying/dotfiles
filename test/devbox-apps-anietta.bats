@@ -1,11 +1,5 @@
 #!/usr/bin/env bats
 
-# The compose definition of the apps anietta runs next to its devbox. The same
-# properties as boucherie's (devbox-apps.bats) -- proxyd forwards to the
-# container names, the containers run as the devbox user with $HOME at the same
-# path, and nothing at run time points back into this checkout -- plus what
-# llama-server needs on an AMD GPU.
-
 bats_require_minimum_version 1.5.0
 
 load helpers
@@ -27,8 +21,20 @@ q() {
     [ "$(q '.name')" = "devbox-apps" ]
 }
 
-@test "anietta runs llama-server" {
-    [ "$(q '.services | keys | join(" ")')" = "llama-server" ]
+@test "a default up still selects only llama-server without libvirt installed" {
+    require docker
+    unset VMAPI_LIBVIRT_GID
+    run docker compose -f "${COMPOSE}" config --services
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "llama-server" ]
+}
+
+@test "Compose gives vmapi the socket group supplied by the host" {
+    require docker
+    require jq
+    export VMAPI_LIBVIRT_GID=431
+    docker compose -f "${COMPOSE}" --profile vmapi config --format json vmapi |
+        jq -e '.services.vmapi.group_add == ["431"]'
 }
 
 @test "llama-server is named after itself, restarts always and runs as the devbox user" {
@@ -40,7 +46,7 @@ q() {
 
 @test "llama-server sees \$HOME at the same path as the devbox, and nothing from this checkout" {
     q '.services.llama-server.volumes[]' | grep -qx '/home/yuanying:/home/yuanying'
-    run bash -c "yq -r 'explode(.) | .services[].volumes[]' '${COMPOSE}' | grep -v '^/'"
+    run bash -c "yq -r 'explode(.) | .services[].volumes[] | (.source // .)' '${COMPOSE}' | grep -v '^/'"
     [ "${status}" -eq 1 ]
 }
 

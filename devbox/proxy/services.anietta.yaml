@@ -27,4 +27,11 @@ defaults:
 #         - some-github-user
 #       github_orgs:
 #         - some-org
-services: []
+services:
+  - name: vm
+    host: vmapi
+    port: 8080
+    auth: required
+    viewers:
+      logins:
+        - yuanying

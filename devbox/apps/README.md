@@ -24,6 +24,7 @@ On anietta:
 
 | Container | Port | Source | After editing the source |
 |---|---|---|---|
+| `vmapi` | 8080 | the released image `ghcr.io/yuanying/vmapi` | see [vmapi](#vmapi) |
 | `llama-server` | 8082 | `~/src/github.com/Niko1221/Strata-v0.2.26` (Strata 0.2.26: `build-halo/strata`, `build-vision`, `.venv`, and `~/opt/strata-rocm`) | `docker restart llama-server` after a rebuild |
 
 It serves Qwen3.8-Flash-Next as `qwen3.8-flash-next` with Strata 0.2.26
@@ -132,8 +133,10 @@ socket, or on the host itself. The compose file is found by host name:
 docker compose -f ~/dotfiles/devbox/apps/compose.$(hostname -s).yaml up -d --build
 ```
 
-That skips the two profiled LLMs. For the rest it builds the images and starts whatever is not running, and it is also how
-a change to a `Dockerfile` or to the compose file takes effect. The project
+That skips the two profiled LLMs on boucherie. On anietta it starts
+`llama-server`, not [vmapi](#vmapi). Use the vmapi instructions below
+when simone is dedicated to VMs. For the selected services, `up` builds
+the images and applies changes to the Dockerfiles and Compose file. The project
 name is fixed in the file, so it does not matter which checkout the command is
 run from: a worktree used to try a change and `~/dotfiles` manage the same
 containers. The checkout is read only while building; nothing a container runs
@@ -320,78 +323,261 @@ To remove just this container and free its VRAM, run
 
 ## vmapi
 
-`vmapi` (`github.com/yuanying/vmapi`) is the VM API on boucherie's
-`qemu:///system`, published as `https://vm.poissonnerie.dev` behind a login.
-It differs from the other apps in two ways, both on purpose.
+Each host runs one [vmapi](https://github.com/yuanying/vmapi) against its
+own `qemu:///system`. The VM lists, address pools and proxy signing keys
+are separate.
 
-- **It is not built here.** It runs the image vmapi releases,
-  `ghcr.io/yuanying/vmapi:<tag>`, pinned in the compose file. Renovate's
-  compose manager proposes new tags as pull requests.
-- **It does not see `$HOME` or `/mnt`.** Whatever can write to libvirt's socket
-  can do anything root can on the host (vmapi's `docs/adr/0008`), so the
-  container gets only libvirt's socket directory (`/var/run/libvirt`), the
-  disk directory `/mnt/data/vmapi` at the same path (the paths in the domain
-  definitions are the host's, and the host's libvirt opens them), and
-  `~/.config/vmapi`, read only. It runs as `501:50` with boucherie's `libvirt`
-  group (GID 112) added, which is what lets it write to the socket.
+| Host | Devbox | Endpoint | Guest addresses |
+|---|---|---|---|
+| poissonnerie | boucherie | `https://vm.poissonnerie.dev` | `192.168.40.10` to `192.168.40.250` |
+| simone | anietta | `https://vm.oeilvert.dev` | `192.168.42.10` to `192.168.42.250` |
 
-None of the three is made for it: they are mounted with `create_host_path:
-false`, so when one is missing the container fails to start instead of Docker
-making a root-owned directory in its place.
+On simone, keep **each user's total** at or below 48 GiB of RAM, 400 GiB
+of disk and 24 vCPUs. Ask yuanying before exceeding any of these. Delete
+VMs when done. These are guidelines, not quotas enforced by vmapi.
 
-### Before the first start
+Write access to the libvirt socket amounts to root on the host. Both
+containers run as `501:50` with the host's `libvirt` group. They mount
+only the socket directory (the socket itself can be replaced), the disk
+directory at its host path and a read-only settings directory. Docker
+will not create missing directories. Neither container publishes a port.
+Only trusted containers belong on `v6net`: a peer could send
+`X-Devbox-User` directly to vmapi without going through the proxy.
 
-- The disk directory exists and belongs to the devbox user. `/mnt/data` is
-  root's, so this is done once on the host:
+### Prepare simone
 
-  ```bash
-  sudo install -d -o 501 -g 50 -m 0755 /mnt/data/vmapi
-  ```
-
-  vmapi keeps the cloud images in `images/` and each VM's disk and seed ISO in
-  `vms/<name>/` under it. libvirt hands a disk to its QEMU user while the VM
-  runs, so the directory only has to be the devbox user's for vmapi to make
-  and remove the files.
-- The settings are in `~/.config/vmapi/config.yaml`. They are not in this
-  repository, nor in vmapi's: the address range and the network are the
-  LAN's. The keys, how they are checked and boucherie's values are in vmapi's
-  `docs/config.md`. vmapi reads the file only when it starts, so a change is
-  followed by `docker restart vmapi`.
-- The devbox user is in the host's `libvirt` group — the GID in the compose
-  file is that group's on boucherie (`getent group libvirt`). If libvirt is
-  ever reinstalled with another GID, change `group_add` to match.
-
-### Who can use it
-
-The proxy lets in what its `vm` entry in `devbox/proxy/services.boucherie.yaml`
-allows and passes the user on as `X-Devbox-User`. Everyone it lets in sees
-every VM; vmapi records that name as the owner of the VMs it creates, and only
-the owner and the names in `admins` in its settings can operate a VM — anyone
-else gets `permission_denied` (vmapi's `docs/adr/0002`).
-
-- People log in with GitHub, so they are added to the entry's `viewers`.
-- Agents and scripts use a bearer token, which is not a viewer (`docs/adr/0010`):
-
-  ```bash
-  devbox-proxy token --service vm --user <name>
-  ```
-
-  The name owns the VMs that token makes, and only those it can operate.
-  `vmctl` reads it from `~/.config/vmctl/token` (vmapi's `README.md`); keep
-  the file at `chmod 600`.
-
-### Upgrading
-
-Merge Renovate's pull request for the image tag (or change the tag by hand in
-one), then from the merged checkout:
+Run on the **host**, not inside anietta. Wait for the `net-fraction-private`
+bridge change first. Check that `br0` has the LAN address, `eno1` belongs
+to it and the regied firewall allows LAN-to-LAN forwarding. Check SSH
+access after the change before installing anything.
 
 ```bash
-docker compose -f ~/dotfiles/devbox/apps/compose.boucherie.yaml up -d vmapi
+ip -br address show br0
+bridge link show master br0
+ip route get 192.168.42.10
+sudo nft -s list ruleset
+sudo apt update
+sudo apt install libvirt-daemon-system libvirt-daemon-driver-qemu libvirt-clients qemu-system-x86 qemu-utils
+sudo virsh -c qemu:///system net-list --all
 ```
 
-`up` pulls the new tag and replaces the container. The VMs keep running:
-their state is in libvirt, not in the container. vmapi's release notes say
-when a release needs something new in the settings.
+The packaged `default` network uses NAT and a subnet inside our LAN's
+`/16`. If it exists, disable autostart. If active, stop it immediately
+on this fresh install. Do not stop a network with guests attached.
+
+```bash
+if sudo virsh -c qemu:///system net-list --all --name | grep -qx default; then
+  sudo virsh -c qemu:///system net-autostart default --disable
+fi
+if sudo virsh -c qemu:///system net-list --name | grep -qx default; then
+  sudo virsh -c qemu:///system net-destroy default
+fi
+sudo virsh -c qemu:///system net-list --all
+ip -br link
+sudo nft -s list ruleset
+```
+
+Expect no active `default` or `virbr0`. Docker's `iptables: false` does not
+stop libvirt from adding iptables rules through the nft backend. Compare
+with the first listing. Empty `LIBVIRT_*` chains may remain. Stop if
+`virbr0` NAT or rejects remain, forwarding to `br0` or `br-v6net` is
+blocked, or regied's rules changed. Do not flush the ruleset. vmapi
+attaches taps directly to `br0`, not to a libvirt virtual network.
+
+```bash
+sudo usermod -aG libvirt yuanying
+sudo install -d -m 0755 /mnt/data
+sudo install -d -o 501 -g 50 -m 0755 /mnt/data/vmapi
+df -h /mnt/data/vmapi
+```
+
+On simone this creates `/mnt/data` on the root filesystem, not on another
+disk. Watch free space there. libvirt changes disk ownership for QEMU
+while guests run. Keep the parent directories traversable. After logging
+in again as yuanying, check `id`, `getent group libvirt`,
+`stat -c '%U:%G %a %g' /var/run/libvirt/libvirt-sock` and
+`virsh -c qemu:///system list --all` without sudo. Expect a writable
+`root:libvirt` socket.
+
+### Configure vmapi
+
+As yuanying, run `mkdir -p ~/.config/vmapi` and put this in
+`~/.config/vmapi/config.yaml` **on simone**. The image URLs and checksums
+come from [vmapi's configuration guide](https://github.com/yuanying/vmapi/blob/v0.2.0/docs/config.md).
+
+```yaml
+storage:
+  dir: /mnt/data/vmapi
+network:
+  bridge: br0
+  range:
+    start: 192.168.42.10
+    end: 192.168.42.250
+  prefix: 16
+  gateway: 192.168.0.1
+  dns:
+    - 192.168.0.1
+admins:
+  - yuanying
+images:
+  - name: noble
+    description: Ubuntu 24.04 LTS
+    url: https://cloud-images.ubuntu.com/releases/noble/release-20261017/ubuntu-24.04-server-cloudimg-amd64.img
+    sha256: 04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94
+  - name: jammy
+    description: Ubuntu 22.04 LTS
+    url: https://cloud-images.ubuntu.com/releases/jammy/release-20261020/ubuntu-22.04-server-cloudimg-amd64.img
+    sha256: 2099e63da0b822ef8e05e3d596c1b402eaaae658fc08ab919cb8495bfcdc488b
+```
+
+For boucherie, keep its existing file with the `192.168.40.*` pool. On a
+fresh install there, create only `/mnt/data/vmapi` on the mounted disk
+with the same owner and mode. Check that the socket GID still matches
+`group_add` in `compose.boucherie.yaml` (112).
+
+### Check the proxy in anietta
+
+Use the merged checkout inside **anietta**. The proxy reads its own
+`~/.config/devbox-proxy`. Never copy boucherie's keys. On first start
+[proxyd](../proxy/proxyd/main.go) generates separate random
+`session.key` and `api.key` files for browser sessions and bearer tokens.
+
+```bash
+proxy=~/dotfiles/devbox/proxy/bin/devbox-proxy
+"$proxy" check
+"$proxy" status
+stat -c '%a %n' ~/.config/devbox-proxy/{github.yaml,session.key,api.key}
+```
+
+1. Check the merged route, including `services.local.yaml`. Expect
+   `vm.oeilvert.dev -> vmapi:8080 (auth: required) -- 1 viewer(s)`.
+   The declaration allows only `yuanying`. Resolve any override before
+   starting vmapi.
+2. For missing credentials, follow [One-time setup](../proxy/README.md#one-time-setup).
+   Use a GitHub OAuth App with homepage `https://auth.oeilvert.dev`
+   and callback `https://auth.oeilvert.dev/callback`. Set `client_id`
+   and `client_secret` in `github.yaml` privately. All three files must
+   have mode 600. Check the DNS-only wildcard AAAA against anietta's
+   global IPv6 address and allow inbound TCP 80 and 443.
+3. Run `"$proxy" start` if stopped, `"$proxy" restart` after changing
+   OAuth credentials, or `"$proxy" reload` for just the route. Recheck
+   file modes and status. Missing keys on an existing installation mean
+   old sessions or tokens may no longer work. Do not delete keys.
+
+### Start or upgrade vmapi
+
+On **simone**, use the host group, not anietta's group database.
+Run this from the merged checkout after the checks above. Repeat after
+a GID change. A restart alone preserves the old supplementary group.
+
+```bash
+(
+  set -eu
+  cd ~/dotfiles/devbox/apps
+  test -d /sys/class/net/br0/bridge
+  sock=/var/run/libvirt/libvirt-sock
+  gid=$(getent group libvirt | cut -d: -f3)
+  test -S "$sock" && test -w "$sock" && test "$gid" = "$(stat -c %g "$sock")" ||
+    { echo 'Check the libvirt socket and group' >&2; exit 1; }
+  VMAPI_LIBVIRT_GID="$gid" docker compose -f compose.anietta.yaml up -d vmapi
+  docker inspect -f '{{json .HostConfig.GroupAdd}}' vmapi
+  docker port vmapi
+)
+```
+
+Expect the socket GID and no published ports. Naming the service activates
+its profile without starting `llama-server`. Without the GID, Docker
+cannot resolve the group `set-VMAPI_LIBVIRT_GID` in the image. A required
+Compose variable would also break unrelated commands before profile
+selection.
+
+On **boucherie** the command remains
+`docker compose -f ~/dotfiles/devbox/apps/compose.boucherie.yaml up -d vmapi`.
+Both use the released image. After a Renovate tag update, check the release
+notes and repeat the matching start command. For settings changes alone,
+run `docker restart vmapi`. Guest state stays in libvirt.
+
+### Verify from anietta
+
+`devbox/start-rocm` puts anietta on the same external `v6net` as vmapi.
+Check Docker DNS and the HTTP response without a proxy identity (401).
+From an IPv6 client, expect HTTPS to redirect to `auth.oeilvert.dev` (302).
+The first request triggers certificate issuance. Check `"$proxy" status`
+again after logging in as yuanying in the browser. Both names should have
+valid certificates instead of `pending`.
+
+```bash
+getent ahostsv4 vmapi
+curl -sS -o /dev/null -w '%{http_code}\n' http://vmapi:8080/api/v1/whoami
+curl -sS -o /dev/null -w '%{http_code} %{redirect_url}\n' https://vm.oeilvert.dev/
+```
+
+Run in Bash inside anietta. This uses short-lived pi tokens and deletes
+only the VM just created. The first image download can take minutes.
+Expect owner `pi`, state `running`, an IP in the simone pool and no smoke
+VM in the final list.
+
+```bash
+(
+  set -euo pipefail
+  api() {
+    local path=$1
+    shift
+    ~/dotfiles/devbox/proxy/bin/devbox-proxy token --service vm --user pi --ttl 5m |
+      sed 's/^/Authorization: Bearer /' |
+      curl -q -fsS -H @- "https://vm.oeilvert.dev/api/v1/$path" "$@"
+  }
+  api whoami | jq -e '.user == "pi" and .admin == false'
+  api vms
+  name="smoke-$(date +%s)-$RANDOM"
+  echo "$name"
+  api vms -H 'Content-Type: application/json' -d "{\"name\":\"$name\",\"image\":\"noble\"}" |
+    jq -e --arg name "$name" 'select(.name == $name and .owner == "pi" and .state == "running")'
+  api "vms/$name" -X DELETE
+  api vms | jq -e --arg name "$name" 'all(.vms[]; .name != $name)'
+)
+```
+
+On failure, check the list for the printed name before retrying. On simone
+check `docker logs vmapi`, `sudo journalctl -u libvirtd` and
+`sudo journalctl -k -b | grep 'apparmor="DENIED"'`. A running guest
+proves QEMU could open the disk. For a denial, check the exact path
+under `/mnt/data/vmapi/{images,vms}` and the profile. Follow
+[Ubuntu's libvirt guide](https://documentation.ubuntu.com/server/how-to/virtualisation/libvirt/)
+for a narrow local rule if `virt-aa-helper` cannot read a backing file.
+Do not disable AppArmor or grant all guests access to all VM disks.
+
+### Issue tokens
+
+Everyone the proxy admits can list all VMs. Only the owner and the
+configured admin `yuanying` can operate a VM. A token's `--user` becomes
+the owner via `X-Devbox-User`, independent of browser viewers. For simone,
+run `devbox-proxy token --service vm --user <name>` **on anietta**
+only for `nemesis`, `penelope` and `pi`. The default lifetime is 90 days.
+
+Pipe the token directly to the recipient's secret store. Do not use a TTY,
+shell tracing, a command argument or a plaintext file. For example, from
+the operator's machine with an SSH alias for the devbox, set `file` and
+`index` to the recipient's encrypted SOPS file and JSON key path first:
+
+```bash
+set -o pipefail
+ssh -T anietta '~/dotfiles/devbox/proxy/bin/devbox-proxy token --service vm --user nemesis' |
+  jq -Rse 'rtrimstr("\n") | select(length > 0)' |
+  sops set --value-stdin "$file" "$index"
+```
+
+### Roll back on simone
+
+To withdraw the service, run `docker compose -f compose.anietta.yaml
+--profile vmapi rm -sf vmapi` from `devbox/apps` on simone. Remove only
+the `vm` route in anietta's declaration via a revert PR. Check the merged
+configuration and reload the proxy. Do not run `down` or rotate anietta's
+API key. That key signs tokens for all its services. Existing guests keep
+running, and the disks and config remain.
+
+To undo an upgrade, restore the previous image tag and repeat the start
+step. Neither rollback changes `br0` or boucherie.
 
 ## kindle-win
 
