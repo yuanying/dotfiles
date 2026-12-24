@@ -51,6 +51,12 @@ pi coding agent の設定。`bin/setup-pi.sh` (`bin/setup.sh` から呼んでい
 - パッケージは `pi/settings.json` の `packages` に版付きで書く
   (`renovate.json` の regex マネージャが追う)。
 
+## penelope-grant
+
+`bin/setup-penelope-grant.sh` は ghq の checkout でビルドし、版の照合に必要な
+checkout を CLI が辿れるように `~/bin/penelope-grant` へ symlink を張る。
+署名に使うため、既存の checkout は本人が差分を確認してから更新する。setup で自動更新しない。
+
 ## Antigravity CLI
 
 devbox では `devbox/Dockerfile` の `main` ステージが版を固定し、Google 公式の `agy` を

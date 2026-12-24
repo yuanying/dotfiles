@@ -11,5 +11,7 @@
 
 # vim: set ft=zsh :
 
+export PENELOPE_GRANT_CONFIG="$HOME/src/github.com/yuanying/penelope-grant-config"
+
 export ANDROID_HOME="$HOME/Library/Android/sdk"
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
