@@ -163,6 +163,20 @@ test("simple commands: words and quotes pass, anything the shell would expand do
 	}
 });
 
+test("the default sandbox hides the grant CA and keeps signing checkouts outside writable roots", () => {
+	const home = scratch();
+	const cwd = join(home, "proj");
+	const ca = join(home, ".config/penelope-grant/ca");
+	mkdirSync(cwd);
+	mkdirSync(ca, { recursive: true });
+	const settings = readSettingsFile(join(import.meta.dirname, "../pi/config/sandbox.json"));
+	const policy = policyIn(cwd, home, settings);
+	assert.ok(policy.denyRead.includes(ca));
+	for (const repo of ["penelope-grant", "penelope-grant-config"]) {
+		assert.equal(checkWrite(policy, `~/.local/lib/penelope-grant/${repo}/file`, cwd, home).allowed, false);
+	}
+});
+
 test("the default sandbox excludes the Rex backend but not the herdr CLI", () => {
 	const home = scratch();
 	const cwd = join(home, "proj");

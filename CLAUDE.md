@@ -55,8 +55,14 @@ pi coding agent の設定。`bin/setup-pi.sh` (`bin/setup.sh` から呼んでい
 
 署名用 CLI の版は `bin/penelope-grant.sha` の 40 桁のコミット SHA に固定し、自動では上げない。
 更新するときは差分を確認して SHA を変更する PR をマージし、各ホストで `bin/setup.sh` を流す。
-ghq の checkout をその版に切り替えて（detached HEAD）ビルドし、CLI が版を照合できるよう
-`~/bin/penelope-grant` からリンクする。非公開の設定リポジトリは手動で管理する。
+その版を detached HEAD でビルドし、CLI が版を照合できるよう `~/bin/penelope-grant` からリンクする。
+Mac では ghq の checkout を使う。boucherie では ghq を作業用に残し、署名用の
+`~/.local/lib/penelope-grant/penelope-grant` を使う。非公開の設定リポジトリは手動で管理し、
+boucherie では隣の `penelope-grant-config` に clone する（`zshrc.boucherie` で指定）。
+
+boucherie では鍵を作る前にセットアップで `~/.config/penelope-grant/ca`（0700）を用意し、
+pi を再起動してサンドボックスの読み取り禁止を反映する。署名用の checkout は
+エージェントの作業場や worktree の元にしない。
 
 ## Antigravity CLI
 

@@ -38,7 +38,30 @@ case "$*" in
     *) exit 2 ;;
 esac
 EOF
-    chmod +x "${BATS_TEST_TMPDIR}/bin/ghq"
+    printf '#!/bin/sh\necho "${TEST_HOST:-aemilia}"\n' > "${BATS_TEST_TMPDIR}/bin/hostname"
+    chmod +x "${BATS_TEST_TMPDIR}/bin/"{ghq,hostname}
+    git config --global "url.${UPSTREAM}.insteadOf" "https://${repo}.git"
+}
+
+@test "boucherie builds the pin separately without switching the ghq working branch" {
+    export TEST_HOST=boucherie
+    git -C "${UPSTREAM}" commit -qm second --allow-empty
+    ghq get "${repo}"
+    git -C "${clone}" checkout -qb topic
+
+    bash "${installer}"
+    [ "$(readlink "${link}")" = "${HOME}/.local/lib/penelope-grant/penelope-grant/bin/penelope-grant" ]
+    cmp "${pin}" "${link}"
+    [ "$(git -C "${clone}" symbolic-ref --short HEAD)" = topic ]
+    [ ! -e "${clone}/bin/penelope-grant" ]
+}
+
+@test "boucherie prepares a private CA directory even if acquisition fails" {
+    export TEST_HOST=boucherie
+    mv "${UPSTREAM}" "${UPSTREAM}.offline"
+    run_setup
+    ca="${HOME}/.config/penelope-grant/ca"
+    [ "$(LC_ALL=C ls -ld "${ca}" | cut -c1-10)" = drwx------ ]
 }
 
 @test "first install builds the missing checkout and links its executable" {
