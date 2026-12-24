@@ -249,6 +249,9 @@ fi
 bash ${ROOT}/setup-vim.sh
 bash ${ROOT}/setup-zsh.sh
 
+bash "${ROOT}/setup-penelope-grant.sh" || \
+    echo "warning: penelope-grant の導入に失敗した" >&2
+
 # エージェントのスキル。~/.agents/skills と ~/.claude/skills の両方へ張る。
 # 衝突を見つけると 1 つも張らずに中止する作りなので、別のスキルツリー
 # (yuanying/skills など) と名前がぶつかっているとここで止まる。setup.sh 全体は

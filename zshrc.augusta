@@ -1,0 +1,14 @@
+# augusta 固有の zsh 設定
+# ~/.zshrc.augusta (bin/setup-zsh.sh から symlink)
+#
+# ホスト共通の設定は zshrc と zsh.d に置く。ここにはこのマシンでしか
+# 意味を持たない値だけを書く。
+#
+# 後方互換のため ~/.zshrc.local も引き続き読まれる。読み込み順はこちらが
+# 後なので、同じ変数を両方で設定した場合はこのファイルが勝つ。
+
+# テーマ選択は themes/host.zsh にまとめる。
+
+# vim: set ft=zsh :
+
+export PENELOPE_GRANT_CONFIG="$HOME/src/github.com/yuanying/penelope-grant-config"
