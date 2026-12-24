@@ -53,9 +53,10 @@ pi coding agent の設定。`bin/setup-pi.sh` (`bin/setup.sh` から呼んでい
 
 ## penelope-grant
 
-`bin/setup-penelope-grant.sh` は ghq の checkout でビルドし、版の照合に必要な
-checkout を CLI が辿れるように `~/bin/penelope-grant` へ symlink を張る。
-署名に使うため、既存の checkout は本人が差分を確認してから更新する。setup で自動更新しない。
+署名用 CLI の版は `bin/penelope-grant.sha` の 40 桁のコミット SHA に固定し、自動では上げない。
+更新するときは差分を確認して SHA を変更する PR をマージし、各ホストで `bin/setup.sh` を流す。
+ghq の checkout をその版に切り替えて（detached HEAD）ビルドし、CLI が版を照合できるよう
+`~/bin/penelope-grant` からリンクする。非公開の設定リポジトリは手動で管理する。
 
 ## Antigravity CLI
 

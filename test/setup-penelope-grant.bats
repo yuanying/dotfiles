@@ -12,18 +12,24 @@ setup() {
     repo=github.com/yuanying/penelope-grant
     clone="${GHQ_ROOT}/${repo}"
     link="${HOME}/bin/penelope-grant"
-    installer="${REPO}/bin/setup-penelope-grant.sh"
+    dir="${BATS_TEST_TMPDIR}/dotfiles/bin"
+    installer="${dir}/setup-penelope-grant.sh"
+    pin="${dir}/penelope-grant.sha"
+    mkdir -p "${dir}"
+    cp "${REPO}/bin/setup.sh" "${REPO}/bin/setup-penelope-grant.sh" "${dir}/"
     mkdir -p "${HOME}/.ssh" "${BATS_TEST_TMPDIR}/bin"
     git init -q -b main "${UPSTREAM}"
     cat > "${UPSTREAM}/Makefile" <<'EOF'
 build:
 	test -z "$$FAIL_BUILD"
 	mkdir -p bin
-	touch bin/penelope-grant
+	git rev-parse HEAD > bin/penelope-grant
 	chmod +x bin/penelope-grant
 EOF
-    git -C "${UPSTREAM}" add Makefile
+    echo /bin/ > "${UPSTREAM}/.gitignore"
+    git -C "${UPSTREAM}" add Makefile .gitignore
     git -C "${UPSTREAM}" commit -qm first
+    git -C "${UPSTREAM}" rev-parse HEAD > "${pin}"
     cat > "${BATS_TEST_TMPDIR}/bin/ghq" <<'EOF'
 #!/bin/sh
 case "$*" in
@@ -41,28 +47,76 @@ EOF
     [ -x "${link}" ]
 }
 
-@test "setup builds an existing checkout without fetching or advancing HEAD" {
+@test "an older checkout fetches and builds the pinned commit, not the latest" {
     ghq get "${repo}"
-    before=$(git -C "${clone}" rev-parse HEAD)
     git -C "${UPSTREAM}" commit -qm second --allow-empty
+    git -C "${UPSTREAM}" rev-parse HEAD > "${pin}"
+    git -C "${UPSTREAM}" commit -qm third --allow-empty
 
     bash "${installer}"
-    [ -x "${link}" ]
-    [ "$(git -C "${clone}" rev-parse HEAD)" = "${before}" ]
-    [ "$(git -C "${clone}" rev-parse origin/main)" = "${before}" ]
+    cmp "${pin}" "${link}"
+    ! git -C "${clone}" symbolic-ref -q HEAD
+}
+
+@test "a newer checkout builds the locally available pin offline" {
+    git -C "${UPSTREAM}" commit -qm second --allow-empty
+    ghq get "${repo}"
+    mv "${UPSTREAM}" "${UPSTREAM}.offline"
+
+    bash "${installer}"
+    cmp "${pin}" "${link}"
+}
+
+@test "untracked work prevents checkout and build" {
+    git -C "${UPSTREAM}" commit -qm second --allow-empty
+    ghq get "${repo}"
+    touch "${clone}/untracked"
+    run_setup
+    [ "$(git -C "${clone}" symbolic-ref --short HEAD)" = main ]
+    [ ! -e "${clone}/bin/penelope-grant" ]
+}
+
+@test "setup leaves a topic branch alone even at the pinned commit" {
+    ghq get "${repo}"
+    git -C "${clone}" checkout -qb topic
+    run_setup
+    [ "$(git -C "${clone}" symbolic-ref --short HEAD)" = topic ]
+    [ ! -e "${clone}/bin/penelope-grant" ]
+}
+
+@test "a branch, tag or short SHA cannot substitute for a full commit ID" {
+    git -C "${UPSTREAM}" tag release
+    ghq get "${repo}"
+    for ref in main release "$(git -C "${clone}" rev-parse --short HEAD)"; do
+        echo "$ref" > "${pin}"
+        run bash "${installer}"
+        [ "$status" -ne 0 ]
+        [ ! -e "${clone}/bin/penelope-grant" ]
+    done
+}
+
+@test "an unavailable pin preserves the old link without building another version" {
+    ghq get "${repo}"
+    git -C "${UPSTREAM}" commit -qm second --allow-empty
+    git -C "${UPSTREAM}" rev-parse HEAD > "${pin}"
+    mv "${UPSTREAM}" "${UPSTREAM}.offline"
+    mkdir -p "${HOME}/bin"
+    ln -s previous "${link}"
+    run_setup
+    [ "$(readlink "${link}")" = previous ]
+    [ ! -e "${clone}/bin/penelope-grant" ]
 }
 
 # Run the actual setup driver without running unrelated installers.
 run_setup() {
-    local dir="${BATS_TEST_TMPDIR}/dotfiles/bin"
-    mkdir -p "${dir}"
-    cp "${REPO}/bin/setup.sh" "${installer}" "${dir}/"
+    local previous
+    previous=$(readlink "${link}" || true)
     printf 'touch "$HOME/finished"\n' > "${dir}/setup-skills.sh"
     run bash "${dir}/setup.sh"
     [ "$status" -eq 0 ]
     [[ "$output" == *penelope-grant* ]]
     [ -f "${HOME}/finished" ]
-    [ ! -L "${link}" ]
+    [ "$(readlink "${link}" || true)" = "${previous}" ]
 }
 
 @test "setup continues without a dangling link when acquisition fails" {
@@ -70,7 +124,11 @@ run_setup() {
     run_setup
 }
 
-@test "setup continues without a dangling link when the first build fails" {
+@test "setup does not link a stale executable when the build fails" {
+    ghq get "${repo}"
+    mkdir -p "${clone}/bin"
+    touch "${clone}/bin/penelope-grant"
+    chmod +x "${clone}/bin/penelope-grant"
     export FAIL_BUILD=1
     run_setup
 }
