@@ -109,7 +109,7 @@ add_external_skills() {
     [[ -n "${repo}" && "${repo}" != \#* ]] || continue
     if [[ ! "${repo}" =~ ^[[:alnum:]][[:alnum:].-]*/[[:alnum:]][[:alnum:]_.-]*/[[:alnum:]][[:alnum:]_.-]*$ ||
           "${repo}" == *.git || ! "${path}" =~ ^[[:alnum:]_.-]+(/[[:alnum:]_.-]+)*$ ||
-          "/${path}/" == *'/../'* || "/${path}/" == *'/./'* || -n "${extra}" ]]; then
+          "/${path}/" == *'/../'* || ( "${path}" != . && "/${path}/" == *'/./'* ) || -n "${extra}" ]]; then
       echo "invalid external skill entry in ${manifest}: ${line}" >&2
       return 1
     fi
@@ -148,7 +148,11 @@ add_external_skills() {
         clone=$(find_external_clone "${repo}") || clone=""
       fi
     fi
-    skill_path="${clone}/${paths[i]}"
+    # Use the clone path itself for `.` so its basename and existing links match.
+    skill_path="${clone}"
+    if [[ "${paths[i]}" != . ]]; then
+      skill_path="${clone}/${paths[i]}"
+    fi
     if [[ -z "${clone}" || ! -f "${skill_path}/SKILL.md" ]]; then
       warn "skipping ${repo}/${paths[i]}: SKILL.md not available"
       continue
