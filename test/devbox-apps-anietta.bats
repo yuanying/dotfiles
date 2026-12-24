@@ -37,9 +37,12 @@ q() {
         jq -e '.services.vmapi.group_add == ["431"]'
 }
 
-@test "llama-server is named after itself, restarts always and runs as the devbox user" {
+@test "llama-server stays down across reboots after a manual stop" {
+    [ "$(q '.services.llama-server.restart')" = "unless-stopped" ]
+}
+
+@test "llama-server is named after itself and runs as the devbox user" {
     [ "$(q '.services.llama-server.container_name')" = "llama-server" ]
-    [ "$(q '.services.llama-server.restart')" = "always" ]
     [ "$(q '.services.llama-server.user')" = "501:50" ]
     [ "$(q '.services.llama-server.init')" = "true" ]
 }

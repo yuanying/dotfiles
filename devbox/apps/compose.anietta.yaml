@@ -9,7 +9,7 @@
 name: devbox-apps
 
 x-app: &app
-  restart: always
+  restart: unless-stopped
   init: true
   # yuanying:staff, as in the devbox, so what the apps write is the user's.
   user: "501:50"
