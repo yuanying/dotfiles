@@ -12,7 +12,6 @@ if [[ ! "$pin" =~ ^[0-9a-f]{40}$ ]]; then
     exit 1
 fi
 
-roots=$(ghq root --all)
 find_checkout() {
     local root
     while IFS= read -r root; do
@@ -23,9 +22,25 @@ find_checkout() {
     return 1
 }
 
-if ! checkout=$(find_checkout); then
-    ghq get "$repo"
-    checkout=$(find_checkout)
+host=$(hostname -s)
+if [[ "$host" == boucherie ]]; then
+    # pi は起動時に存在しない denyRead のパスを除く。鍵を作る前に用意する。
+    ca="$HOME/.config/penelope-grant/ca"
+    [[ ! -L "$ca" ]] || exit 1
+    mkdir -p -m 700 "$ca"
+    chmod 700 "$ca"
+
+    # ghq はエージェントの作業用。署名用には別の checkout を使う。
+    checkout="$HOME/.local/lib/penelope-grant/penelope-grant"
+    if [[ ! -d "$checkout/.git" ]]; then
+        git clone "https://$repo.git" "$checkout"
+    fi
+else
+    roots=$(ghq root --all)
+    if ! checkout=$(find_checkout); then
+        ghq get "$repo"
+        checkout=$(find_checkout)
+    fi
 fi
 cd "$checkout"
 

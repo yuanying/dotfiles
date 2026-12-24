@@ -14,4 +14,6 @@
 # コンテナ名で届ける (devbox/apps/README.md)。
 export SDCTL_URL=http://sd-webui:7860
 
+export PENELOPE_GRANT_CONFIG="$HOME/.local/lib/penelope-grant/penelope-grant-config"
+
 # vim: set ft=zsh :

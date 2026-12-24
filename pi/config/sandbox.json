@@ -1,5 +1,6 @@
 {
   "enabled": true,
+  "denyRead": ["~/.config/penelope-grant/ca"],
   "allowWrite": [
     "~/.cache",
     "~/pkg",
