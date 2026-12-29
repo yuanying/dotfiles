@@ -1,2 +1,4 @@
-# host/owner/repository relative/skill/directory [ref]
+# host/owner/repository relative/skill/directory [ref] (use . for the repository root)
 github.com/vercel-labs/agent-skills skills/web-design-guidelines
+github.com/yuanying/herdr-tasks .
+github.com/yuanying/herdr-tasks skills/herdr-supervisor
