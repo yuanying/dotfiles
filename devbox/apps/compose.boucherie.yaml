@@ -179,8 +179,8 @@ services:
               capabilities: [gpu]
     volumes:
       - type: bind
-        source: /home/yuanying/model/muse-glimmer-uncensored/exports/cuda-nvfp4-text-vision
-        target: /model
+        source: /home/yuanying/model/muse-glimmer-uncensored/exports/agent.basalt
+        target: /model/agent.basalt
         read_only: true
         bind:
           create_host_path: false

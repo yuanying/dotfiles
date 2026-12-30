@@ -231,7 +231,7 @@ sops はその秘密鍵で復号する。鍵はホストごとに別にして、
 
 boucherie で [`devbox-llm switch glimmer`](../devbox/apps/README.md#switching-llms)
 を実行してから `pi --model glimmer/glimmer_1_5` で使う。無検閲版の Muse Glimmer
-1.5 30B NVFP4 Vision。テキストと画像に対応し、コンテキストは 131072 トークン。
+1.5 30B NVFP4 Vision。テキストと画像に対応し、コンテキストは 262144 トークン。
 `/thinking` の low / medium / high / xhigh は同名の `reasoning_effort` を送る。
 
 `https://glimmer.poissonnerie.dev/v1` は GitHub ログインでは yuanying のみ許可し、

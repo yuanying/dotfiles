@@ -2,9 +2,7 @@ setup() {
     export HOME="$BATS_TEST_TMPDIR" PATH="$BATS_TEST_TMPDIR:$PATH"
     llm="$BATS_TEST_DIRNAME/../bin/devbox-llm"
     echo gemma-ara > "$HOME/active"
-    echo model > "$HOME/model.pte"
-    echo blob > "$HOME/aoti_cuda_blob.ptd"
-    echo vision > "$HOME/pos_embed.bin"
+    echo model > "$HOME/agent.basalt"
     cat > "$HOME/docker" <<'EOF'
 #!/bin/bash
 case $1 in
@@ -16,7 +14,7 @@ case $1 in
         case $1 in
             config)
                 if [[ $2 == --images ]]; then echo devbox-apps-glimmer
-                else echo "{\"services\":{\"glimmer\":{\"volumes\":[{\"source\":\"$HOME\"}]}}}"; fi ;;
+                else echo "{\"services\":{\"glimmer\":{\"volumes\":[{\"source\":\"$HOME/agent.basalt\"}]}}}"; fi ;;
             stop) echo "stop ${!#}" >> "$HOME/log"; : > "$HOME/active" ;;
             up|start) echo "$1 ${!#}" >> "$HOME/log"; echo "${!#}" > "$HOME/active" ;;
             *) exit 2 ;;
@@ -58,17 +56,10 @@ EOF
     [ ! -e "$HOME/log" ]
 }
 
-@test "a missing CUDA sidecar leaves the old server running" {
-    rm "$HOME/aoti_cuda_blob.ptd"
+@test "a missing Glimmer pack leaves the old server running" {
+    rm "$HOME/agent.basalt"
     run "$llm" switch glimmer
     [ "$status" -ne 0 ]
-    [ ! -e "$HOME/log" ]
-}
-
-@test "a missing vision sidecar does not silently switch to a text-only server" {
-    rm "$HOME/pos_embed.bin"
-    run "$llm" switch glimmer
-    [ "$status" -eq 1 ]
     [ ! -e "$HOME/log" ]
 }
 
