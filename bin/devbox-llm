@@ -14,19 +14,12 @@ active() {
 }
 
 preflight() {
-    local image sources source file files
+    local image sources source
     image=$("${compose[@]}" config --images "$1")
     docker image inspect "$image" >/dev/null || die "build $1 first"
     sources=$("${compose[@]}" config --format json "$1" | jq -er --arg s "$1" '.services[$s].volumes[].source')
     while read -r source; do
-        if [[ $1 == glimmer ]]; then
-            files=("$source/model.pte" "$source/aoti_cuda_blob.ptd" "$source/pos_embed.bin")
-        else
-            files=("$source")
-        fi
-        for file in "${files[@]}"; do
-            [[ -f $file && -r $file && -s $file ]] || die "missing or unreadable: $file"
-        done
+        [[ -f $source && -r $source && -s $source ]] || die "missing or unreadable: $source"
     done <<< "$sources"
     command -v curl >/dev/null || die 'curl required'
 }

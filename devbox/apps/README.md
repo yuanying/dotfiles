@@ -16,7 +16,7 @@ On boucherie:
 | `natsumi-live2d` | 8080 | `~/src/github.com/yuanying/natsumi-live2d/web` (lora-compare's image) | nothing — nginx serves the files as they are |
 | `lora-datasets` | 8765 | `~/src/github.com/yuanying/lora_datasets` | `docker restart lora-datasets` |
 | `vmapi` | 8080 | the released image `ghcr.io/yuanying/vmapi` | — see [vmapi](#vmapi) |
-| `glimmer` | 8000 | muse-inference with Glimmer 1.5 Vision | — see [switching LLMs](#switching-llms) |
+| `glimmer` | 8000 | Basalt with Glimmer 1.5 Vision | — see [switching LLMs](#switching-llms) |
 | `gemma-ara` | 8080 | upstream llama.cpp CUDA server | — see [gemma-ara](#gemma-ara) |
 | `kindle-win` | 8006 | the released image `dockurr/windows` | — see [kindle-win](#kindle-win) |
 
@@ -237,8 +237,7 @@ docker update --restart unless-stopped gemma-ara
 
 devbox-llm switch glimmer
 devbox-llm status
-# Exercise model loading after a base image update: CLI --help alone does
-# not load the exported AOTI libraries and misses glibc incompatibilities.
+# Verify the configured model alias after a build.
 curl -fsS http://glimmer:8000/v1/models | jq -e 'any(.data[]; .id == "glimmer_1_5")'
 docker port glimmer  # no host mappings
 devbox-llm switch gemma-ara
@@ -262,13 +261,36 @@ a rebuild, stop it first and then switch back.
 
 ### Glimmer
 
-The image contains the CUDA worker and tokenizer, not weights. Put the
-SM120 NVFP4 Vision export of `Bzzimmy/Muse-Glimmer-1.5-30B-NVFP4-Uncensored`
-(with the official assistant and vision projector) in
-`~/model/muse-glimmer-uncensored/exports/cuda-nvfp4-text-vision/`:
-`model.pte` with the vision encoder, `aoti_cuda_blob.ptd` and `pos_embed.bin`
-from the same export. Only this directory is mounted, read-only.
-The server detects vision from the encoder and position embeddings.
+Basalt serves `Bzzimmy/Muse-Glimmer-1.5-30B-NVFP4-Uncensored` as
+`glimmer_1_5` with DFlash 16, INT8 KV, a 262144-token context and up to
+three concurrent requests. To discourage repeated `reply` calls, sampling
+uses a repetition penalty of 1.10 over the last 512 tokens by default.
+Requests can override these defaults. A 12 GiB VRAM reserve limits the startup memory
+budget to leave room for Stable Diffusion; it does not enforce GPU isolation. The management port stays on container loopback.
+Only `~/model/muse-glimmer-uncensored/exports/agent.basalt` is mounted,
+read-only. Keep the previous muse-inference export separately for rollback.
+
+To build the pack from the local checkpoints, run the following from the
+[Basalt source](https://github.com/jesdga95/basalt) matching the release in
+`glimmer/Dockerfile`, with its Python dependencies installed. The model
+shards already include the edits; omit the separate inspection tensors.
+
+```bash
+(
+  set -e
+  root=$HOME/model/muse-glimmer-uncensored
+  stage=$(mktemp -d)
+  trap 'rm -rf "$stage"' EXIT
+  for file in "$root"/assets/Muse-Glimmer-1.5-30B-NVFP4-Uncensored/*; do
+    [[ ${file##*/} == abliteration_edit_nvfp4.safetensors ]] || ln -s "$file" "$stage/"
+  done
+  mkdir -p "$root/exports"
+  python tools/convert/convert.py --checkpoint "$stage" \
+    --drafter "$root/assets/Muse-Glimmer-1.5-30B-NVFP4-assistant" \
+    --out "$root/exports/agent.basalt"
+)
+```
+
 The OpenAI-compatible API is at `http://glimmer:8000/v1` inside the devbox
 and [behind the proxy for Pi](../../pi/README.md#glimmer) elsewhere.
 
