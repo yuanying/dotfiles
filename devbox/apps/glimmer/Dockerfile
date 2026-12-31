@@ -5,7 +5,7 @@ RUN apt-get update \
     && python3 -m venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH
 # renovate: datasource=github-releases depName=jesdga95/basalt extractVersion=^v(?<version>.+)$
-ARG BASALT_VERSION=0.11.0
+ARG BASALT_VERSION=0.12.0
 WORKDIR /opt/basalt
 # The release checks its Python environment against its own lock at startup.
 RUN curl -fsSL --retry 3 "https://github.com/jesdga95/basalt/releases/download/v${BASALT_VERSION}/basalt-v${BASALT_VERSION}-linux-x64.tar.gz" -o /tmp/basalt.tgz \
