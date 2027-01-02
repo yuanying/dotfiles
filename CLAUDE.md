@@ -57,6 +57,8 @@ pi coding agent の設定。`bin/setup-pi.sh` (`bin/setup.sh` から呼んでい
 - パッケージは `pi/settings.json` の `packages` に版付きで書く
   (`renovate.json` の regex マネージャが追う)。
 
+[住人の記憶を Git で同期する手順](docs/penelope-memory.md)
+
 ## penelope-grant
 
 署名用 CLI の版は `bin/penelope-grant.sha` の 40 桁のコミット SHA に固定し、自動では上げない。

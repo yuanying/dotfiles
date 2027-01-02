@@ -1,0 +1,58 @@
+#!/bin/bash
+set +x
+set -eu
+
+usage() {
+    echo 'usage: penelope-memory clone <住人>' >&2
+    exit 2
+}
+
+[[ $# == 2 ]] || usage
+resident=$1
+if [[ $1 == clone ]]; then
+    resident=$2
+fi
+case "$resident" in
+    penelope) pod=penelope-0 ;;
+    natsumi|myao|aki|sayaka|mana|ritsuko|athene|tomoe|nemesis) pod="penelope-$resident-0" ;;
+    *) usage ;;
+esac
+
+if [[ $1 == clone ]]; then
+    root="$HOME/memories"
+    dest="$root/$resident"
+    if [[ -L $root || -e $dest || -L $dest ]]; then
+        echo "penelope-memory: $root がリンクか、$dest が既にあります" >&2
+        exit 1
+    fi
+    mkdir -p -m 700 "$root"
+    script=$0
+    [[ $script == /* ]] || script="$PWD/$script"
+    printf -v transport '%q' "$script"
+    exec git clone --config "core.sshCommand=$transport" --config ssh.variant=simple \
+        --config pull.rebase=true "$resident:/memory" "$dest"
+fi
+
+case "$2" in
+    "git-upload-pack '/memory'") service=upload-pack ;;
+    "git-receive-pack '/memory'") service=receive-pack ;;
+    *) usage ;;
+esac
+
+command="umask 007
+GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git \
+    -c safe.directory=/memory -c safe.directory=/memory/.git \
+    -c core.hooksPath=/dev/null \
+    -c receive.denyCurrentBranch=updateInstead \
+    -c receive.denyNonFastForwards=true -c receive.denyDeletes=true \
+    -c receive.autogc=false $service /memory"
+
+if [[ $resident == nemesis ]]; then
+    # ssh は引数を空白でつなぐ。sh -c の引数は固定の文だけを一重引用符で囲む。
+    exec ssh yuanying@ithaca.fraction.lan sudo -n k3s kubectl --context=default \
+        -n natsumi exec -i "$pod" -c backend -- sh -c "'$command'"
+fi
+
+token=$(kubectl --context=fraction create token -n kube-system infra-admin --duration=10m)
+[[ -n $token ]] || exit 1
+exec kubectl --context=fraction --token="$token" -n natsumi exec -i "$pod" -c backend -- sh -c "$command"

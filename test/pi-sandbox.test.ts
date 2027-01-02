@@ -15,6 +15,7 @@ import {
 	checkExcluded,
 	checkWrite,
 	coversHome,
+	deniedRead,
 	grantTarget,
 	mergeSettings,
 	type Policy,
@@ -67,6 +68,29 @@ test("settings: a missing file is no settings, a broken one is an error", () => 
 	assert.equal(readSettingsFile(join(dir, "none.json")), undefined);
 	writeFileSync(join(dir, "broken.json"), "{");
 	assert.throws(() => readSettingsFile(join(dir, "broken.json")));
+});
+
+test("read: denyRead follows symlinks even inside a writable root, but leaves siblings readable", () => {
+	const home = scratch();
+	const dir = join(home, "memories");
+	mkdirSync(dir);
+	writeFileSync(join(dir, "note"), "private");
+	symlinkSync(dir, join(home, "alias"));
+	const policy = policyIn(home, home, { denyRead: ["~/memories"] });
+	assert.equal(deniedRead(policy, "read", "~/memories/note", home, home), dir);
+	assert.equal(deniedRead(policy, "read", "alias/note", home, home), dir);
+	assert.equal(deniedRead(policy, "read", `file://${dir}/note`, home, home), dir);
+	assert.equal(deniedRead(policy, "read", "memories.txt", home, home), undefined);
+});
+
+test("search: an omitted path cannot list a denied cwd or search it recursively from above", () => {
+	const home = scratch();
+	const dir = join(home, "private");
+	mkdirSync(dir);
+	const policy = policyIn(dir, home, { denyRead: [dir] });
+	assert.equal(deniedRead(policy, "ls", undefined, dir, home), dir);
+	assert.equal(deniedRead(policy, "grep", undefined, home, home), dir);
+	assert.equal(deniedRead(policy, "find", "..", dir, home), dir);
 });
 
 test("write: the launch directory, /tmp and configured paths are writable", () => {

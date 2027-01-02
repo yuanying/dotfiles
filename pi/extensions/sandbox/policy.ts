@@ -1,6 +1,5 @@
 // サンドボックスの判定ロジック。pi を import しないので node --test で直接試せる。
-// 設定の読み込みとマージ、書き込みを許す / 禁じるパスの組み立て、
-// write / edit の書き込み先の判定、除外コマンドの判定を持つ。
+// 設定の読み込みとマージ、読み書きするパスの判定、除外コマンドの判定を持つ。
 // 決定の経緯は docs/adr/0013。
 
 import {
@@ -16,6 +15,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { delimiter, dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export type SandboxSettings = {
 	enabled?: boolean;
@@ -206,6 +206,13 @@ export function buildPolicy(input: PolicyInput): Policy {
 		excludedCommands: settings.excludedCommands,
 		allowAllUnixSockets: settings.allowAllUnixSockets,
 	};
+}
+
+export function deniedRead(policy: Policy, tool: string, target: string | undefined, cwd: string, home: string): string | undefined {
+	const input = target || ".";
+	const path = realpathForWrite(input.startsWith("file://") ? fileURLToPath(input) : expandPath(input, cwd, home));
+	const recursive = tool === "grep" || tool === "find";
+	return policy.denyRead.find((dir) => isAtOrUnder(path, dir) || (recursive && isAtOrUnder(dir, path)));
 }
 
 /** 書き込めない理由。denied は禁止パス (確認せずに拒む)、outside は許可した場所の外 (許可を問える)。 */
