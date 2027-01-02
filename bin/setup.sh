@@ -106,6 +106,14 @@ else
         ${CODEX_HOST_SETTINGS}
 fi
 
+# pi の denyRead は存在するパスだけに効く。
+if [[ -L ~/memories ]]; then
+    echo '~/memories がシンボリックリンクなのでセットアップを中止した' >&2
+    exit 1
+fi
+mkdir -p -m 700 ~/memories || exit 1
+chmod 700 ~/memories || exit 1
+
 # pi coding agent の設定とパッケージ。中身は setup-pi.sh を参照。
 bash ${ROOT}/setup-pi.sh
 

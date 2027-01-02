@@ -1,5 +1,5 @@
 // 必要なときだけ有効にするサンドボックス。有効な間は bash と bg_run のコマンドを
-// OS のサンドボックスで包み、write / edit の書き込み先を検査する。どちらも
+// OS のサンドボックスで包み、組み込みツールが読み書きするパスを検査する。
 // 書き込めるのは起動ディレクトリ、/tmp、$TMPDIR と設定で足した場所だけ。
 // 切り替えるのはユーザーだけ (/sandbox、--sandbox、--no-sandbox、設定の enabled)。
 // 決定の経緯は docs/adr/0013。
@@ -28,6 +28,7 @@ import {
 	checkExcluded,
 	checkWrite,
 	coversHome,
+	deniedRead,
 	type GitLayout,
 	grantTarget,
 	type MergedSettings,
@@ -359,10 +360,19 @@ export default function sandbox(pi: ExtensionAPI): void {
 
 	pi.on("tool_call", async (event, ctx) => {
 		const current = state;
-		if (!current || (event.toolName !== "write" && event.toolName !== "edit")) return;
+		if (!current) return;
+		const { toolName } = event;
+		if (!["read", "grep", "find", "ls", "edit", "write"].includes(toolName)) return;
+		const policy = policyFor(current);
 		const target = (event.input as { path?: unknown }).path;
+		if (toolName !== "write") {
+			if (target !== undefined && typeof target !== "string") return { block: true, reason: "[sandbox] 読み取り先が不明" };
+			const denied = deniedRead(policy, toolName, target, ctx.cwd, home);
+			if (denied) return { block: true, reason: `[sandbox] ${denied} は読み取り禁止。${DENIAL_NOTE}` };
+		}
+		if (toolName !== "write" && toolName !== "edit") return;
 		if (typeof target !== "string") return { block: true, reason: "[sandbox] 書き込み先が読めない" };
-		const decision = checkWrite(policyFor(current), target, ctx.cwd, home);
+		const decision = checkWrite(policy, target, ctx.cwd, home);
 		if (decision.allowed) return;
 		if (decision.kind === "outside" && ctx.hasUI && (await askToAllow(ctx, decision.path))) {
 			const retry = state ? checkWrite(policyFor(state), target, ctx.cwd, home) : undefined;
@@ -452,6 +462,7 @@ export default function sandbox(pi: ExtensionAPI): void {
 	function describe(current: State): string[] {
 		const policy = policyFor(current);
 		return [
+			`読み取りを禁じた場所: ${policy.denyRead.join(", ") || "なし"}`,
 			`書き込める場所: ${policy.writable.join(", ")}`,
 			"書き込みを禁じた場所: 起動ディレクトリの .git/hooks、.git/config、.pi、.claude、.envrc など (一覧は /sandbox)",
 			`事前許可済みコマンド (除外条件を満たす場合、サンドボックス外実行の追加確認は不要): ${policy.excludedCommands.join(", ") || "なし"}`,
@@ -543,7 +554,7 @@ export default function sandbox(pi: ExtensionAPI): void {
 				}
 				disable(ctx);
 				ctx.ui.notify("サンドボックスを無効にした", "info");
-				tellModel("ユーザーがサンドボックスを無効にした。書き込み先の制限は無くなった。");
+				tellModel("ユーザーがサンドボックスを無効にした。読み書きの制限は無くなった。");
 			} else if (action === "status") {
 				if (!state) {
 					ctx.ui.notify("サンドボックスは無効 (/sandbox on で有効にする)", "info");

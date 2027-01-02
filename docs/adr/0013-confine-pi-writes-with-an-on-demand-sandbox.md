@@ -277,7 +277,33 @@ need access outside the sandbox, not either terminal CLI. This keeps direct
 CLI calls inside the sandbox by default, where they cannot reach the server
 socket. Existing local exclusions still apply.
 
+## Revision (2027-01-02): enforce read restrictions in pi's file tools
+
+The local Git clones in `~/memories` contain private data in plain text.
+Hiding them from shell commands alone leaves them readable by tools that
+run in the pi process. The earlier assumption that reads are unrestricted
+no longer applies to paths in `denyRead`.
+
+While the sandbox is on, reject reads under those paths without asking,
+even through a symlink or when pi starts there. This includes `read`,
+`edit`, `ls`, `grep` and `find`, including calls from codemode. Reject
+recursive searches of their ancestors too. Users must narrow such searches
+or turn off the sandbox.
+
+Only existing paths in the loaded settings are hidden. Setup creates
+`~/memories` before installing the settings and stops if it is a symlink.
+A missing setting leaves the path readable. This protects local copies,
+not access through the user's `!` commands, other extensions' tools or
+a direct request to a Pod with a newly issued `infra-admin` token.
+
 ## References
+
+- [Sandbox defaults](../../pi/config/sandbox.json) (`denyRead`),
+  [setup.sh](../../bin/setup.sh) (`~/memories`) and
+  [sandbox policy](../../pi/extensions/sandbox/policy.ts) (`deniedRead`), checked 2027-01-02.
+- [pi extensions: Calling Other Tools](https://unpkg.com/@earendil-works/pi-coding-agent@1.12.0/docs/extensions.md)
+  and [codemode](https://unpkg.com/@earendil-works/pi-coding-agent@1.12.0/dist/extensions/codemode/execute.js)
+  (`executeCodemode`), checked 2027-01-02.
 
 - [herdr-tasks: Rex の運用](https://github.com/yuanying/herdr-tasks/blob/46dae12296eca77738b7962b3f05f8df6b6d27ca/docs/backends.md) (checked 2026-12-22).
 - [Sandbox defaults](../../pi/config/sandbox.json) (`excludedCommands`) and

@@ -91,6 +91,12 @@
     プロジェクトの設定は `/trust` したプロジェクトでだけ読む。リスト (`allowWrite`、
     `denyWrite`、`denyRead`、`excludedCommands`) は両方を合わせ、真偽値 (`enabled`、
     `allowAllUnixSockets`) はプロジェクトが勝つ。
+  - `denyRead` は既定で `~/memories` と `~/.config/penelope-grant/ca` を隠す。存在するパスだけが
+    対象なので、`bin/setup.sh` で `~/memories` を用意してから pi を再起動する。
+    `read`、`edit`、`grep`、`find`、`ls` はリンク先も調べ、禁止した場所の中で起動しても
+    問わずに拒む。codemode の `tools.read` も同じ。`grep` と `find` は禁止した場所を含む親からの
+    再帰検索も拒む。読ませる場合は本人が `--no-sandbox` で起動するか `/sandbox off` にする。
+    本人の `!`、ほかの拡張のツール、`infra-admin` の token を作って Pod から直接読む操作は防げない。
   - `write` / `edit` が許可した場所の外に書こうとすると、「中止」「このセッションだけ許可」
     「このプロジェクトで許可」「すべてのプロジェクトで許可」を問う。10 分答えなければ中止。
     許すのは書き込み先の親ディレクトリ (親が `$HOME` かその上ならそのパスだけ) で、以後は bash からも
