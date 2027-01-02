@@ -251,13 +251,17 @@ devbox/proxy/bin/devbox-proxy token --service glimmer --user yuanying --ttl 0 |
 
 ## gemma-ara
 
-`models.json` の `gemma-ara` は boucherie の llama.cpp
-([運用手順](../devbox/apps/README.md#gemma-ara)) を
-`https://gemma-ara.poissonnerie.dev/v1` 経由で使う。サーバーは mmproj も
-読み込むので、入力はテキストと画像。Pi の thinking のオン・オフは `enable_thinking` に渡す。
-`minimal` / `low` / `medium` / `high` の違いは llama.cpp の思考トークン上限
-(`thinking_budget_tokens`) であって、モデル固有の `reasoning_effort` ではない。
-上限は Pi の `thinkingBudgets` で調整できる。
+boucherie で [`devbox-llm switch gemma-ara`](../devbox/apps/README.md#gemma-ara)
+を実行し、`pi --model gemma-ara/gemma-4-31b-it-ara-heretic` で使う。
+ID は従来どおりだが、実体は ARA ではなく、暫定で Basalt 上の Gemma 4 31B IT
+Heretic v2。テキストと画像に対応し、コンテキストは 262144 トークン。
+`https://gemma-ara.poissonnerie.dev/v1` と認証は変わらない。
+各端末で `bash bin/setup-pi.sh` を実行し、`/model` を開くと表示名が更新される。
+
+Pi の `/thinking` は `chat_template_kwargs.enable_thinking` でオン・オフを切り替える。
+`minimal` / `low` / `medium` / `high` は `reasoning_effort` ではなく、
+思考トークンの上限 `thinking_budget_tokens` を送る。上限は Pi の `thinkingBudgets`
+で調整できる。Basalt は回答用のトークンを確保するため、指定した上限より早く思考を終えることがある。
 
 資格情報は `qwen38` と同様に `secrets.enc.yaml` に暗号化して置く。
 `gemma_ara_token` はこのサービスだけの無期限 Bearer で、発行は boucherie の

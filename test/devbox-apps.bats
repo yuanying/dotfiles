@@ -87,12 +87,14 @@ built() {
     ! grep -qiE 'ipv6|ip6|sysctl|driver_opts' "${COMPOSE}"
 }
 
-@test "services without a build run released images" {
-    local s
+@test "services without a build use a release or another service's local image" {
+    local s image local_images
+    local_images=$(built | awk -v project="$(q '.name')" '{print project "-" $0}')
     for s in $(q '.services | keys | .[]'); do
-        if [ "$(q ".services.\"${s}\".build")" = "null" ]; then
-            [ "${s}" = "vmapi" ] || [ "${s}" = "kindle-win" ] || { echo "${s}"; return 1; }
-        fi
+        [ "$(q ".services.\"${s}\".build")" = "null" ] || continue
+        case $s in vmapi|kindle-win) continue ;; esac
+        image=$(q ".services.\"${s}\".image")
+        grep -Fxq "$image" <<< "$local_images" || { echo "$s: $image"; return 1; }
     done
 }
 

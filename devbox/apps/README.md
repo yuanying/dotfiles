@@ -17,7 +17,7 @@ On boucherie:
 | `lora-datasets` | 8765 | `~/src/github.com/yuanying/lora_datasets` | `docker restart lora-datasets` |
 | `vmapi` | 8080 | the released image `ghcr.io/yuanying/vmapi` | — see [vmapi](#vmapi) |
 | `glimmer` | 8000 | Basalt with Glimmer 1.5 Vision | — see [switching LLMs](#switching-llms) |
-| `gemma-ara` | 8080 | upstream llama.cpp CUDA server | — see [gemma-ara](#gemma-ara) |
+| `gemma-ara` | 8080 | Basalt with Heretic v2 (temporary) | — see [gemma-ara](#gemma-ara) |
 | `kindle-win` | 8006 | the released image `dockurr/windows` | — see [kindle-win](#kindle-win) |
 
 On anietta:
@@ -91,8 +91,9 @@ git -C ~/dotfiles show a025f97:devbox/apps/compose.anietta.yaml |
 with the commit wanted. To keep it, revert this change through a pull
 request.
 
-Except for Glimmer, the apps built from local Dockerfiles use the source, venvs and languages
-under `$HOME`, mounted at the same path as in the devbox. All containers run
+Except for boucherie's LLMs, the apps built from local Dockerfiles use the
+source, venvs and languages under `$HOME`, mounted at the same path as in
+the devbox. All containers run
 as the devbox user (UID 501, group `staff`). What the apps write belongs to the
 same user as everything else, and when an app runs from a checkout, that is
 the same checkout you edit in the devbox.
@@ -229,9 +230,8 @@ internal DNS names are available. `bin/setup.sh` links `devbox-llm` into
 `~/bin`; before setup use the checkout's `bin/devbox-llm` directly.
 
 ```bash
-# From devbox/apps. Build each image once; never run up with both profiles.
+# From devbox/apps. Build the shared image once; never run up with both profiles.
 docker compose -f compose.boucherie.yaml build glimmer
-docker compose -f compose.boucherie.yaml build gemma-ara
 # One-time migration if the old gemma-ara container still uses restart: always:
 docker update --restart unless-stopped gemma-ara
 
@@ -296,63 +296,71 @@ and [behind the proxy for Pi](../../pi/README.md#glimmer) elsewhere.
 
 ## gemma-ara
 
-The server runs the Q4_K_M GGUF of
-[`mradermacher/gemma-4-31B-it-ARA-heretic-GGUF`](https://huggingface.co/mradermacher/gemma-4-31B-it-ARA-heretic-GGUF/tree/1b49bbdcb3dfaa67cc4daced7da7d16552959f97).
-The server also loads the Q8_0 multimodal projector
-(`gemma-4-31B-it-ARA-heretic.mmproj-Q8_0.gguf`) from the same revision, so it
-accepts image input. The Docker host must already have both readable GGUFs at
-the `volumes.source` paths in Compose. Docker mounts only those files,
-read-only, and fails if either is missing. It does not fetch or bake the model
-into the image.
+The name and API ID still say ARA, but Basalt temporarily serves
+[Gemma 4 31B IT Heretic v2](https://huggingface.co/evry43/Gemma-4-31B-it-Heretic-v2-Basalt/tree/353f8c7feac2a4f3d7d5ae370a1b01f170c5e0ea),
+not the ARA weights. The endpoint stays at `http://gemma-ara:8080/v1`
+inside the devbox and [behind the same proxy for Pi](../../pi/README.md#gemma-ara).
+Management listens only on `127.0.0.1:8081` inside the container.
 
-Compose builds upstream llama.cpp's CUDA `server` target from the Git commit
-and base image digests in `compose.boucherie.yaml`. The build needs GitHub,
-container registries and the upstream package repositories; the image pins
-do not freeze upstream apt packages. It targets boucherie's RTX PRO 5000
-Blackwell only. The server puts all layers on the GPU, with one 262144-token
-slot and a Q8 KV cache. Allow about 33 GiB of free VRAM before starting it
-(the projector adds about 1 GiB). A short smoke test verifies slot allocation,
-not throughput with a full prompt.
+Both LLMs use the local `devbox-apps-glimmer` image. Gemma starts Basalt
+directly with FP8 KV, dynamic vision, a 262144-token context and one
+running request. It uses Basalt's default speculation settings, not
+Glimmer's DFlash or VRAM reserve. Check free VRAM with `nvidia-smi`
+when sharing the GPU with sd-webui.
 
-From `devbox/apps`, build and start only this service; do not bring up or
-recreate the other apps to test it:
+### Install and switch
+
+Download the pack on boucherie and verify it before switching. Compose
+mounts only this file, read-only. Keep the old GGUFs and image for rollback.
 
 ```bash
-compose=(docker compose -f compose.boucherie.yaml)
-"${compose[@]}" --profile gemma-ara config --quiet
-"${compose[@]}" build gemma-ara
+(
+  set -e
+  pack=Gemma-4-31B-it-Heretic-v2-NVFP4-F8.basalt
+  hf download evry43/Gemma-4-31B-it-Heretic-v2-Basalt "$pack" \
+    --revision 353f8c7feac2a4f3d7d5ae370a1b01f170c5e0ea --local-dir "$HOME/model"
+  printf '%s  %s\n' e676e0fb6c39b8fe5c044d8e7af56157ac9f089c701fe3baf5caaeb8968df81e \
+    "$HOME/model/$pack" | sha256sum -c -
+)
+```
+
+After the checksum passes, run these from `devbox/apps` in the devbox.
+Build `glimmer` first if the shared image is missing. Stop a running
+`gemma-ara` before switching to replace llama.cpp even though the ID is unchanged.
+
+```bash
+docker compose -f compose.boucherie.yaml --profile gemma-ara config --quiet
+if [ "$(devbox-llm status)" = gemma-ara ]; then devbox-llm stop; fi
 devbox-llm switch gemma-ara
-```
-
-Check the server internally and from the devbox container that runs proxyd:
-
-```bash
-docker exec gemma-ara curl -fsS http://127.0.0.1:8080/health
-docker exec gemma-ara curl -fsS --max-time 60 \
+docker inspect -f '{{.Config.Image}}' gemma-ara  # devbox-apps-glimmer
+docker port gemma-ara  # no host mappings
+curl -fsS --max-time 60 http://gemma-ara:8080/v1/chat/completions \
   -H 'Content-Type: application/json' \
-  -d '{"model":"gemma-4-31b-it-ara-heretic","messages":[{"role":"user","content":"Reply with OK."}],"chat_template_kwargs":{"enable_thinking":false},"max_tokens":32}' \
-  http://127.0.0.1:8080/v1/chat/completions |
+  -d '{"model":"gemma-4-31b-it-ara-heretic","messages":[{"role":"user","content":"Reply with OK."}],"chat_template_kwargs":{"enable_thinking":false},"max_completion_tokens":32}' |
   jq -e '.choices[0].message.content | strings | length > 0'
-docker logs gemma-ara 2>&1 | grep 'n_slots = 1, n_ctx_slot = 262144'
-docker exec devbox curl -fsS --max-time 5 http://gemma-ara:8080/health
-docker port gemma-ara  # expect no host port mappings
 ```
 
-Both health checks should return `{"status":"ok"}`. CUDA device and
-layer-offload details are hidden at the default verbosity. To capture them
-before publishing, temporarily recreate just this container with trace
-logging, check for `using device CUDA0` and `offloaded 61/61 layers to GPU`,
-then recreate it with the normal settings:
+### Restore llama.cpp
+
+The old `devbox-apps-gemma-ara` image needs the original
+[ARA weights and projector](https://huggingface.co/mradermacher/gemma-4-31B-it-ARA-heretic-GGUF/tree/1b49bbdcb3dfaa67cc4daced7da7d16552959f97)
+in `~/model` as `gemma-4-31B-it-ARA-heretic.Q4_K_M.gguf` and
+`gemma-4-31B-it-ARA-heretic.mmproj-Q8_0.gguf`. From the repository root,
+extract the previous switcher and Compose file without changing the checkout:
 
 ```bash
-printf 'services:\n  gemma-ara:\n    environment:\n      LLAMA_ARG_LOG_VERBOSITY: "4"\n' |
-  "${compose[@]}" -f - up -d --no-deps --no-build --wait --wait-timeout 180 gemma-ara
-docker logs gemma-ara 2>&1 | grep -E 'using device CUDA|offloaded .* layers|n_slots = 1, n_ctx_slot = 262144'
-"${compose[@]}" up -d --no-deps --no-build --wait --wait-timeout 180 gemma-ara
+rollback=$(mktemp -d)
+git archive 483fba2 bin/devbox-llm devbox/apps | tar -x -C "$rollback"
+# Only if the old image is gone:
+# docker compose -f "$rollback/devbox/apps/compose.boucherie.yaml" build gemma-ara
+if [ "$(devbox-llm status)" = gemma-ara ]; then devbox-llm stop; fi
+"$rollback/bin/devbox-llm" switch gemma-ara
+docker inspect -f '{{.Config.Image}}' gemma-ara  # devbox-apps-gemma-ara
 ```
 
-To remove just this container and free its VRAM, run
-`"${compose[@]}" rm -sf gemma-ara` (not `down`). The GGUF and built image remain.
+Use the extracted switcher for subsequent switches until the change is
+reverted. The current checkout will start Basalt again on the next switch
+back to Gemma.
 
 ## vmapi
 
