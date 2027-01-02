@@ -62,7 +62,7 @@
       "models": [
         {
           "id": "gemma-4-31b-it-ara-heretic",
-          "name": "Gemma 4 31B IT ARA Heretic",
+          "name": "Gemma 4 31B IT Heretic v2 (Basalt, temporary)",
           "reasoning": true,
           "compat": {
             "thinkingFormat": "chat-template",
