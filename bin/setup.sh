@@ -30,6 +30,7 @@ ln -sfn ${ROOT}/herdr-navigator-agents ~/bin/herdr-navigator-agents
 # 合わせたいときに手で呼ぶ。
 ln -sfn ${ROOT}/herdr-tab-here ~/bin/herdr-tab-here
 ln -sfn ${ROOT}/nemesis-console ~/bin/nemesis-console
+ln -sfn "${ROOT}/penelope-memory" ~/bin/penelope-memory
 if [[ $(hostname -s) == boucherie ]]; then
     ln -sfn "${ROOT}/devbox-llm" ~/bin/devbox-llm
 fi
