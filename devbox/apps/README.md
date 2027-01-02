@@ -303,10 +303,14 @@ inside the devbox and [behind the same proxy for Pi](../../pi/README.md#gemma-ar
 Management listens only on `127.0.0.1:8081` inside the container.
 
 Both LLMs use the local `devbox-apps-glimmer` image. Gemma starts Basalt
-directly with FP8 KV, dynamic vision, a 262144-token context and one
-running request. It uses Basalt's default speculation settings, not
-Glimmer's DFlash or VRAM reserve. Check free VRAM with `nvidia-smi`
-when sharing the GPU with sd-webui.
+directly with FP8 KV and dynamic vision. It uses Basalt's default speculation
+settings, not Glimmer's DFlash or VRAM reserve.
+
+Basalt runs up to three requests at once. Each conversation can use up to
+262144 tokens, but the default dynamic KV pool does not reserve that much
+for all three at once. Long requests may queue until memory becomes available.
+On boucherie, `--kv-pool full` fits two full contexts, not three. Leave it
+unset and check free VRAM with `nvidia-smi` when sharing the GPU with sd-webui.
 
 ### Install and switch
 

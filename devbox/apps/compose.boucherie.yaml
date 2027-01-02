@@ -234,7 +234,7 @@ services:
       - --max-context
       - "262144"
       - --max-running
-      - "1"
+      - "3"
     # No host port: proxyd reaches it on the shared network.
     networks:
       v6net: {}
