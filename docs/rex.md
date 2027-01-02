@@ -14,13 +14,17 @@ Rex 対応は [herdr-tasks PR #10](https://github.com/yuanying/herdr-tasks/pull/
 上流の既定ブランチに取り込まれた後に使える。dotfiles は未マージのブランチを取得・
 切り替えせず、通常の既定ブランチ更新で取り込む。
 
-## 設定ファイルを管理しない理由
+## 共通のキー設定
 
-[Rex の設定](https://www.superlogical.com/rex/docs/customize/config.md) は Lua で、
-`$XDG_CONFIG_HOME/rex/init.lua`（未設定なら `~/.config/rex/init.lua`）を読む。
-サーバー側で `REX_CONFIG` による上書きや `require` による分割も可能だが、
-herdr-tasks の利用に Lua 設定やキー割り当ては不要。新規ホストでも空のファイルは
-作らず、既存ホストでも symlink・マージ・再読み込みはしない。
+[Rex の設定](https://www.superlogical.com/rex/docs/customize/config.md) は接続先の
+サーバーが読む。Mac と devbox の各ホストで `bash bin/setup.sh` を実行すると、
+`$XDG_CONFIG_HOME/rex/init.lua`（未設定なら `~/.config/rex/init.lua`）から
+[rex/init.lua](../rex/init.lua) にリンクする。別の設定があれば上書きしない。
+サーバーが `REX_CONFIG` を指定している場合はそちらが優先される。
+
+同じセッションの次のタブは ⌘⇧]、前のタブは ⌘⇧[。文字と US 配列の物理キーを
+両方登録している。変更後は各ホストで `rex config reload` を実行し、
+`rex keymap` で確認する。herdr-tasks 自体はキー設定を必要としない。
 
 ## 実行するホストで接続先を確認する
 

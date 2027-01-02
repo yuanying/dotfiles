@@ -1,5 +1,11 @@
 -- Rex config, migrated from tmux, Herdr and Ghostty.
 
+-- Match both the unshifted character and the physical US bracket key.
+rex.bind("cmd+shift+]", "client.tab.next")
+rex.bind("cmd+shift+[", "client.tab.previous")
+rex.bind("cmd+shift+[BracketRight]", "client.tab.next")
+rex.bind("cmd+shift+[BracketLeft]", "client.tab.previous")
+
 -- tmux (~/.tmux.conf), prefix ctrl+q
 rex.bind("ctrl+q>ctrl+q", "pane.send_key", { key = "ctrl+q" })
 rex.bind("ctrl+q>r", "client.config.reload")

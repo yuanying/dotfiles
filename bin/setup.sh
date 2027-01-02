@@ -165,10 +165,13 @@ if [[ "$(uname)" == "Darwin" ]]; then
     ln -sfn "${GHOSTTY_CONFIG}" "${GHOSTTY_DIR}/config"
 fi
 
-# Rex (端末マルチプレクサ) のキー設定。GUI アプリなので macOS だけ。
-if [[ "$(uname)" == "Darwin" ]]; then
-    mkdir -p ~/.config/rex
-    ln -sfn ${ROOT}/../rex/init.lua ~/.config/rex/init.lua
+# Rex のキー設定はクライアントではなく接続先のサーバーが読む。
+rex_dir="${XDG_CONFIG_HOME:-$HOME/.config}/rex"
+mkdir -p "$rex_dir"
+if [[ ! -e "$rex_dir/init.lua" && ! -L "$rex_dir/init.lua" ]]; then
+    ln -s "$ROOT/../rex/init.lua" "$rex_dir/init.lua"
+elif [[ ! "$rex_dir/init.lua" -ef "$ROOT/../rex/init.lua" ]]; then
+    echo "Rex: 既存の設定を残しました: $rex_dir/init.lua" >&2
 fi
 
 # Claude Code のカスタムテーマ。どのホストでも両方選べるように全部張る。
