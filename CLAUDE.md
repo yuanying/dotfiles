@@ -46,7 +46,7 @@ fast-forward できない、ネットや `ghq` が利用できないなどの場
 ## Rex
 
 `bin/setup.sh` が `herdr-tasks` と `herdr-supervisor` を外部スキルとして配備する。
-Rex の `init.lua` は管理しない。Mac / devbox での接続先の指定は [Rex の利用手順](docs/rex.md)。
+Mac / devbox 共通のキー設定は `rex/init.lua`。配備と接続先の指定は [Rex の利用手順](docs/rex.md)。
 
 ## pi/
 
